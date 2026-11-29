@@ -61,15 +61,20 @@ public class WeatherMakerTimeController : MonoBehaviour
         cycle.Speed = speed;
     }
 
-    public void PlayTimeTransition(int sHour, int eHour, float duration)
+    public void PlayTimeTransition(int eHour, float duration)
     {
-        StartCoroutine(IPlayTimeTransition(sHour, eHour, duration));
+        StartCoroutine(IPlayTimeTransition(eHour, duration));
     }
 
-    private IEnumerator IPlayTimeTransition(int sHour, int eHour, float duration)
+    private IEnumerator IPlayTimeTransition(int eHour, float duration)
     {
-        sHour = Mathf.Clamp(sHour, 0, 23);
-        eHour = Mathf.Clamp(eHour, 0, 23);
+        WeatherMakerDayNightCycleManagerScript cycle =
+            WeatherMakerDayNightCycleManagerScript.Instance;
+        if (cycle == null) yield break;
+
+        // Keep the exact displayed time, including minutes and seconds, as the starting point.
+        float startTime = cycle.TimeOfDay;
+        float endTime = Mathf.Clamp(eHour, 0, 23) * 3600f;
         float elapsed = 0f;
 
         while (elapsed < duration)
@@ -79,14 +84,12 @@ public class WeatherMakerTimeController : MonoBehaviour
             float ratio = Mathf.Clamp01(elapsed / duration);
             ratio = Mathf.SmoothStep(0f, 1f, ratio);
 
-            int curHour = Mathf.RoundToInt(Mathf.Lerp(sHour, eHour, ratio));
-
-            SetTime(curHour, 0);
+            cycle.TimeOfDay = Mathf.Lerp(startTime, endTime, ratio);
 
             yield return null;
         }
 
-        SetTime(eHour, 0);
+        cycle.TimeOfDay = endTime;
     }
 
     public void SetMorning()
