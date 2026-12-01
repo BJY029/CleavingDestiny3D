@@ -486,17 +486,7 @@ public class InventoryAuthority : MonoBehaviourPunCallbacks
 		ItemSO item = ItemDB.Instance.Get(itemId);
 		if (item == null) return;
 
-		string playerName;
-		if (PlayerManager.Instance != null &&
-			PlayerManager.Instance.Players.TryGetValue(actorNum, out RuntimePlayerInfo playerInfo))
-		{
-			playerName = playerInfo.playerName;
-		}
-		else
-		{
-			Player player = PhotonNetwork.CurrentRoom?.GetPlayer(actorNum);
-			playerName = player == null || string.IsNullOrEmpty(player.NickName) ? $"Player_{actorNum}" : player.NickName;
-		}
+		string playerName = GameManager.ResolvePlayerNickname(actorNum);
 
 		string itemName = LocalizationManager.Instance.GetText(CSV_Type.Item, item.displayName_ID);
 		bool showEnergy = PhotonNetwork.LocalPlayer.ActorNumber == actorNum && energyCost >= 0f;

@@ -20,9 +20,9 @@ public class ItemNotifyController : MonoBehaviour
 	{
 		string name;
 		if (player == null && GameManager.Instance.isSoloPlay)
-			name = "AI";
+			name = "Bot";
 		else
-			name = string.IsNullOrEmpty(player.NickName) ? $"Player{player.ActorNumber}" : player.NickName;
+			name = GameManager.ResolvePlayerNickname(player, $"Player{player.ActorNumber}");
 
 		NickName.text = name + "\'s";
 		ItemSprite.sprite = AtlasManager.instance.GetItemSprite(item.itemId);
@@ -42,19 +42,19 @@ public class ItemNotifyController : MonoBehaviour
 		{
 			if (FromPlayer == null)
 			{
-				FromName = "AI";
-				ToName = string.IsNullOrEmpty(ToPlayer.NickName) ? $"Player{ToPlayer.ActorNumber}" : ToPlayer.NickName;
+				FromName = "Bot";
+				ToName = GameManager.ResolvePlayerNickname(ToPlayer, $"Player{ToPlayer.ActorNumber}");
 			}
 			else
 			{
-				FromName = string.IsNullOrEmpty(FromPlayer.NickName) ? $"Player{FromPlayer.ActorNumber}" : FromPlayer.NickName;
-				ToName = "AI";
+				FromName = GameManager.ResolvePlayerNickname(FromPlayer, $"Player{FromPlayer.ActorNumber}");
+				ToName = "Bot";
 			}
 		}
 		else
 		{
-			FromName = string.IsNullOrEmpty(FromPlayer.NickName) ? $"Player{FromPlayer.ActorNumber}" : FromPlayer.NickName;
-			ToName = string.IsNullOrEmpty(ToPlayer.NickName) ? $"Player{ToPlayer.ActorNumber}" : ToPlayer.NickName;
+			FromName = GameManager.ResolvePlayerNickname(FromPlayer, $"Player{FromPlayer.ActorNumber}");
+			ToName = GameManager.ResolvePlayerNickname(ToPlayer, $"Player{ToPlayer.ActorNumber}");
 		}
 
 		NickName.text = ToName + " stole " + FromName + "'s item!";

@@ -178,9 +178,11 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
     {
         if (!joined || !PhotonNetwork.InRoom) return;
         var other = OtherPlayer();
-        playerNameText.text = other == null ? "---" :
-            string.IsNullOrWhiteSpace(other.NickName) ?
-                LocalizationManager.Instance.GetFormatText(CSV_Type.UI, UI_CSV.UI_PWF_PlayerName, other.ActorNumber) : other.NickName;
+        playerNameText.text = other == null
+            ? "---"
+            : GameManager.ResolvePlayerNickname(
+                other,
+                LocalizationManager.Instance.GetFormatText(CSV_Type.UI, UI_CSV.UI_PWF_PlayerName, other.ActorNumber));
         // 일시적으로 연결이 끊긴 상대나 강퇴 처리 중인 상대를 두고 시작하지 않는다.
         bool canManage = PhotonNetwork.IsMasterClient && other != null &&
                          !other.IsInactive && !starting && !pending && !kicking && !hostLeft && !IsPlayerBlocked(other);

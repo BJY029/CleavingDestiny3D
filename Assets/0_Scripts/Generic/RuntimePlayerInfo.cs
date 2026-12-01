@@ -12,11 +12,7 @@ public class RuntimePlayerInfo
     public RuntimePlayerInfo(Player info, int turnIndex)
     {
         actorNumber = info.ActorNumber;
-        playerName = info.NickName;
-        if (string.IsNullOrEmpty(playerName))
-        {
-            playerName = $"Player_{actorNumber}";
-        }
+        playerName = GameManager.ResolvePlayerNickname(info);
         turnIdx = turnIndex;
         isAI = false;
     }
@@ -24,7 +20,7 @@ public class RuntimePlayerInfo
     public RuntimePlayerInfo(int aiNumber, int turnIndex)
     {
         actorNumber = aiNumber;
-        playerName = $"AI_Player_{aiNumber}";
+        playerName = "Bot";
         turnIdx = turnIndex;
         isAI = true;
     }
