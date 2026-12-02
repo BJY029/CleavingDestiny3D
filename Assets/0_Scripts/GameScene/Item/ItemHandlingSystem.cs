@@ -728,6 +728,7 @@ public class ItemHandlingSystem : MonoBehaviourPunCallbacks
 		//아이템 사용 길이가 '하루'에 속하는 아이템을 statusSystem에서 삭제하는 함수 실행
 		_statusSystem.RemoveAllByDuration(DurationType.UntilWaveEnd);
 		photonView.RPC(nameof(RPC_SetTreeHPHidden), RpcTarget.All, false);
+		ItemVFXController.Instance?.StopBonFireVFX();
 		ClearUsedDayItem();
 	}
 
@@ -752,6 +753,10 @@ public class ItemHandlingSystem : MonoBehaviourPunCallbacks
 		ClearUsedDayItem();
 		ClearUsedTurnItem();
 	}
+
+#if UNITY_EDITOR
+	public System.Collections.Generic.IEnumerable<StatusInstance> GetQAStatuses() => _statusSystem?.ALL;
+#endif
 
 	public float GetCurrentDamageMultiplier(int actorNum, bool isBasicAttack = true)
 	{

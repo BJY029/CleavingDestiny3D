@@ -17,6 +17,7 @@ public class CharacterShopItemUI : MonoBehaviour
     [SerializeField] private GameObject soldoutGroup;
 
     private CharacterSkinSO skin;
+    public CharacterSkinSO Skin => skin;
     private CharacterShopController shopController;
 
     public void Initialize(CharacterSkinSO axeSkin, CharacterShopController controller)

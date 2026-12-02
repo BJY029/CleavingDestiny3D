@@ -214,9 +214,9 @@ public class TurnManager : MonoBehaviourPunCallbacks
 	}
 
 	[PunRPC]
-	private void RPC_PlayTimeFlow(int sHour, int sMin, float duration)
+	private void RPC_PlayTimeFlow(int endHour, float duration)
 	{
-		WeatherMakerTimeController.instance.PlayTimeTransition(sHour, sMin, duration);
+		WeatherMakerTimeController.instance.PlayTimeTransition(endHour, duration);
 	}
 
 	//Hit 요청자 클라에서 실행될 Hit 처리
@@ -295,7 +295,6 @@ public class TurnManager : MonoBehaviourPunCallbacks
 		int nextIndex = (currentIndex + 1) % TurnOrder.Length;
 		int nextActor = TurnOrder[nextIndex];
 		int turnIndex = currentTurnIndex + 1;
-		string offerStr = OfferAuthority.Instance.MakeOfferForTurn(nextActor, turnIndex);
 
 
 		//만약 모든 턴을 돌고 한 웨이브가 끝난 경우
@@ -333,6 +332,8 @@ public class TurnManager : MonoBehaviourPunCallbacks
 		//턴 변경 관련 처리를 한 번만 수행하기 위해 다음과 같은 RPC로 변수 초기화
 		//photonView.RPC(nameof(TurnChanedInvoked), RpcTarget.All);
 
+		// Generate only for a turn that will actually start; a day-end preview must not consume a QA reservation.
+		string offerStr = OfferAuthority.Instance.MakeOfferForTurn(nextActor, turnIndex);
 		//프로퍼티를 한번에 업데이트 한다.
 		var ht = new ExitGames.Client.Photon.Hashtable
 		{
@@ -370,8 +371,7 @@ public class TurnManager : MonoBehaviourPunCallbacks
 		try
 		{
 			if (HasMatchEnded) yield break;
-			int curH = WeatherMakerTimeController.instance.GetCurHTime();
-			photonView.RPC(nameof(RPC_PlayTimeFlow), RpcTarget.All, curH, 22, timeChangeDelay);
+			photonView.RPC(nameof(RPC_PlayTimeFlow), RpcTarget.All, 22, timeChangeDelay);
 			yield return new WaitForSecondsRealtime(timeChangeDelay + 0.3f);
 			if (HasMatchEnded) yield break;
 
@@ -477,6 +477,8 @@ public class TurnManager : MonoBehaviourPunCallbacks
 		if (!IsInitializer()) return;
 		PhotonPropertyHelper.SetRoomProp(RoomPropKeys.GamePhase, GamePhaseValue.NIGHT_TREEATK);
 		PhotonPropertyHelper.SetRoomProp(RoomPropKeys.IsTreeBulkDamage, true);
+		// Clear acknowledgments from the previous night before either village takes damage.
+		ResetAllPlayersReadyState();
 		//MasterClient가 대표로 기본 나무 공격력 가져오고
 		float treeDmg = TreeStatus.Instance.getTreeAtkPow();
 		//각 클라에게 데미지 계산 요청
@@ -588,6 +590,14 @@ public class TurnManager : MonoBehaviourPunCallbacks
 		foreach (Player player in PhotonNetwork.PlayerList)
 		{
 			player.SetCustomProperties(props);
+		}
+
+		if (GameManager.Instance.isSoloPlay)
+		{
+			foreach (int aiNum in PlayerManager.Instance.AIPlayerObj.Keys)
+			{
+				PhotonPropertyHelper.SetPlayerProp(aiNum, PlayerPropKeys.VDamageProcessCompleted, false);
+			}
 		}
 	}
 
