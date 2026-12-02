@@ -335,8 +335,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21bb70e5b5642db46af64b072fb834a2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AIItemActionManager
-  baseLockPassRate: 0.8
-  baseLockDuration: 1
+  baseLockPassRate: 0.9
+  baseLockDuration: 0.5
+  reinforcedLockPassRateMultiplier: 0.85
   usageThreshold: 50
 --- !u!114 &6822695620749732862
 MonoBehaviour:
@@ -353,6 +354,7 @@ MonoBehaviour:
   searchRadius: 30
   collectDistance: 2
   navMeshSampleDistance: 2
+  aiMaxCollectPerOffTurn: 3
 --- !u!114 &-7706094444651068393
 MonoBehaviour:
   m_ObjectHideFlags: 0

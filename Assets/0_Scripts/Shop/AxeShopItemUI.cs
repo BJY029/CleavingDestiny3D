@@ -17,6 +17,7 @@ public class AxeShopItemUI : MonoBehaviour
     [SerializeField] private GameObject soldoutGroup;
 
     private AxeSkinSO skin;
+    public AxeSkinSO Skin => skin;
     private AxeShopController shopController;
 
     public void Initialize(AxeSkinSO axeSkin, AxeShopController controller)

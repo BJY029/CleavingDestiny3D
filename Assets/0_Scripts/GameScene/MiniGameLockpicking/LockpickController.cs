@@ -13,6 +13,9 @@ public class LockpickController : MonoBehaviourPunCallbacks, IMinigameInteractab
     public GameObject gameObj;
     public RectTransform needleRect;
     public RectTransform targetZoneRect;
+    public TextMeshProUGUI lockCntText;
+    public Color32 commonTextColor;
+    public Color32 reinforcedTextColor;
 
     [Header("Settings")]
     public float rotationSpeed = 200f;
@@ -100,6 +103,9 @@ public class LockpickController : MonoBehaviourPunCallbacks, IMinigameInteractab
         Debug.Log(LockCnt);
         //UI 활성화
         gameObj.SetActive(true);
+
+        lockCntText.text = LockCnt.ToString();
+        lockCntText.color = isReinforced ? reinforcedTextColor : commonTextColor;
         //게임 시작 플래그 설정
         isGameActive = true;
         //Mini 게임 시작
@@ -242,6 +248,7 @@ public class LockpickController : MonoBehaviourPunCallbacks, IMinigameInteractab
         else
         {
             // 아직 단계가 남았으면 다음 단계 진행 (방향 반대로, 타겟 재설정)
+            lockCntText.text = currentRemainingLocks.ToString();
             SpinDirection *= -1;
             SetRandomTarget();
         }
@@ -253,6 +260,7 @@ public class LockpickController : MonoBehaviourPunCallbacks, IMinigameInteractab
         // 실패 처리
         isGameActive = false;
         gameObj.SetActive(false);
+        AudioManager.Instance.PlaySfx2D("LockpickFailed");
 
         InitGameInfo();
 

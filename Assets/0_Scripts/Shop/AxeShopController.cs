@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -80,6 +81,7 @@ public class AxeShopController : MonoBehaviour
             if (!IsCurrent(token)) return;
 
             IsShopReady = isBuilt && catalog.TryGetSkin("axe_basic", out _) && ugs.IsWalletReady;
+            if (IsShopReady) SortItemsByPrice();
             SetStatus(IsShopReady ? "" : "AxeShop_ConfigError", !IsShopReady);
         }
         catch (Exception e)
@@ -126,6 +128,19 @@ public class AxeShopController : MonoBehaviour
         var item = Instantiate(itemPrefab, contentRoot);
         item.Initialize(skin, this);
         itemUIs.Add(item);
+    }
+
+    private void SortItemsByPrice()
+    {
+        // Keep the default first and preserve catalog order when prices match.
+        var sortedItems = itemUIs.Where(item => item != null)
+            .OrderBy(item => item.Skin.SkinId == "axe_basic" ? 0 : 1)
+            .ThenBy(item => TryGetPrice(item.Skin, out _) ? 0 : 1)
+            .ThenBy(item => TryGetPrice(item.Skin, out var price) ? price.Price : 0);
+
+        int index = 0;
+        foreach (var item in sortedItems)
+            item.transform.SetSiblingIndex(index++);
     }
 
     public AxeSkinState GetSkinState(AxeSkinSO skin)
