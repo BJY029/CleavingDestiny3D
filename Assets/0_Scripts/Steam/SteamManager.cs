@@ -7,6 +7,8 @@ using UnityEngine;
 public class SteamManager : MonoSingleton<SteamManager>
 {
     private const int MaxNicknameLength = 24;
+    private const string RoomConnectPrefix = "+room ";
+    private const int RoomCodeLength = 6;
 
     /// <summary>
     /// Indicates whether the Steam API is initialized.
@@ -16,8 +18,10 @@ public class SteamManager : MonoSingleton<SteamManager>
     [SerializeField] private bool useSteam = true;
 
     private Callback<PersonaStateChange_t> personaStateChangeCallback;
+    private Callback<GameRichPresenceJoinRequested_t> richPresenceJoinRequestedCallback;
 
     public event Action<string> OnNicknameChanged;
+    public event Action<string> OnRoomInviteReceived;
 
     public string Nickname => TryGetNickname(out string name) ? name : "Guest";
 
@@ -56,6 +60,7 @@ public class SteamManager : MonoSingleton<SteamManager>
 
         isSteamInitialized = true;
         personaStateChangeCallback = Callback<PersonaStateChange_t>.Create(OnPersonaStateChanged);
+        richPresenceJoinRequestedCallback = Callback<GameRichPresenceJoinRequested_t>.Create(OnRichPresenceJoinRequested);
     }
 
     // Update is called once per frame
@@ -64,6 +69,103 @@ public class SteamManager : MonoSingleton<SteamManager>
         if (!isSteamInitialized) return;
 
         SteamAPI.RunCallbacks();
+    }
+
+    public bool SetRoomInvitePresence(string roomCode)
+    {
+        if (!isSteamInitialized || string.IsNullOrWhiteSpace(roomCode)) return false;
+
+        string code = roomCode.Trim().ToUpperInvariant();
+        return SteamFriends.SetRichPresence("connect", RoomConnectPrefix + code);
+    }
+
+    public void ClearRoomInvitePresence()
+    {
+        if (!isSteamInitialized) return;
+
+        SteamFriends.ClearRichPresence();
+    }
+
+    public bool OpenRoomInviteOverlay(string roomCode)
+    {
+        if (!isSteamInitialized || string.IsNullOrWhiteSpace(roomCode)) return false;
+
+        string code = roomCode.Trim().ToUpperInvariant();
+        SteamFriends.ActivateGameOverlayInviteDialogConnectString(RoomConnectPrefix + code);
+        return true;
+    }
+
+    public bool TryGetLaunchInviteRoomCode(out string roomCode)
+    {
+        string[] args = Environment.GetCommandLineArgs();
+        for (int i = 0; i < args.Length; i++)
+        {
+            string arg = args[i];
+            if (string.IsNullOrEmpty(arg)) continue;
+
+            if (string.Equals(arg, "+room", StringComparison.OrdinalIgnoreCase))
+            {
+                if (i + 1 < args.Length && TryParseRoomCode($"{RoomConnectPrefix}{args[i + 1]}", out roomCode))
+                    return true;
+            }
+            else if (TryParseRoomCode(arg, out roomCode))
+            {
+                return true;
+            }
+        }
+
+        if (isSteamInitialized && SteamApps.GetLaunchCommandLine(out string cmdLine, 256) > 0)
+        {
+            if (TryParseRoomCode(cmdLine, out roomCode))
+                return true;
+        }
+
+        roomCode = null;
+        return false;
+    }
+
+    public static bool TryParseRoomCode(string connectString, out string roomCode)
+    {
+        roomCode = null;
+        if (string.IsNullOrWhiteSpace(connectString)) return false;
+
+        string[] tokens = connectString.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+        for (int i = 0; i < tokens.Length - 1; i++)
+        {
+            if (!string.Equals(tokens[i], "+room", StringComparison.OrdinalIgnoreCase)) continue;
+
+            string candidate = tokens[i + 1].Trim().ToUpperInvariant();
+            if (IsValidRoomCode(candidate))
+            {
+                roomCode = candidate;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsValidRoomCode(string candidate)
+    {
+        if (string.IsNullOrEmpty(candidate) || candidate.Length != RoomCodeLength) return false;
+
+        foreach (char c in candidate)
+        {
+            bool isAsciiLetterOrDigit = (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+            if (!isAsciiLetterOrDigit) return false;
+        }
+
+        return true;
+    }
+
+    private void OnRichPresenceJoinRequested(GameRichPresenceJoinRequested_t param)
+    {
+        if (!isSteamInitialized) return;
+
+        if (TryParseRoomCode(param.m_rgchConnect, out string roomCode))
+        {
+            OnRoomInviteReceived?.Invoke(roomCode);
+        }
     }
 
     private void OnPersonaStateChanged(PersonaStateChange_t param)
@@ -105,8 +207,12 @@ public class SteamManager : MonoSingleton<SteamManager>
         personaStateChangeCallback?.Dispose();
         personaStateChangeCallback = null;
 
+        richPresenceJoinRequestedCallback?.Dispose();
+        richPresenceJoinRequestedCallback = null;
+
         if (isSteamInitialized)
         {
+            SteamFriends.ClearRichPresence();
             SteamAPI.Shutdown();
             isSteamInitialized = false;
         }

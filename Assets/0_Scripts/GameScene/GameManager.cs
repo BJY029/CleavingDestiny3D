@@ -2,6 +2,7 @@ using System;
 using Photon.Pun;
 using Photon.Realtime;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class GameManager : MonoBehaviour
 {
@@ -19,8 +20,11 @@ public class GameManager : MonoBehaviour
 	private SteamManager subscribedSteamManager;
 
 	public event Action<string> OnNicknameChanged;
+	public event Action<string> OnRoomInviteReceived;
 
 	public string Nickname => !string.IsNullOrEmpty(customNickname) ? customNickname : GetFallbackLocalNickname();
+	public bool CanUseSteamInvite => subscribedSteamManager != null && subscribedSteamManager.isSteamInitialized;
+	public string PendingInviteRoomCode { get; private set; }
 
 	private void Awake()
 	{
@@ -45,10 +49,13 @@ public class GameManager : MonoBehaviour
 	{
 		nextScene = "";
 
-		subscribedSteamManager = SteamManager.Instance;
-		if (subscribedSteamManager != null)
+		SubscribeToSteamManager(SteamManager.Instance);
+
+		if (subscribedSteamManager != null &&
+			SceneManager.GetActiveScene().name == CommonDefine.LOBBYSCENE &&
+			subscribedSteamManager.TryGetLaunchInviteRoomCode(out string launchCode))
 		{
-			subscribedSteamManager.OnNicknameChanged += HandleSteamNicknameChanged;
+			PendingInviteRoomCode = launchCode;
 		}
 
 		SyncLocalNickname();
@@ -59,6 +66,7 @@ public class GameManager : MonoBehaviour
 		if (subscribedSteamManager != null)
 		{
 			subscribedSteamManager.OnNicknameChanged -= HandleSteamNicknameChanged;
+			subscribedSteamManager.OnRoomInviteReceived -= HandleSteamRoomInviteReceived;
 			subscribedSteamManager = null;
 		}
 
@@ -68,6 +76,21 @@ public class GameManager : MonoBehaviour
 		}
 	}
 
+	private void SubscribeToSteamManager(SteamManager steam)
+	{
+		if (steam == null || subscribedSteamManager == steam) return;
+
+		if (subscribedSteamManager != null)
+		{
+			subscribedSteamManager.OnNicknameChanged -= HandleSteamNicknameChanged;
+			subscribedSteamManager.OnRoomInviteReceived -= HandleSteamRoomInviteReceived;
+		}
+
+		subscribedSteamManager = steam;
+		subscribedSteamManager.OnNicknameChanged += HandleSteamNicknameChanged;
+		subscribedSteamManager.OnRoomInviteReceived += HandleSteamRoomInviteReceived;
+	}
+
 	private void HandleSteamNicknameChanged(string newName)
 	{
 		customNickname = newName ?? string.Empty;
@@ -75,15 +98,26 @@ public class GameManager : MonoBehaviour
 		OnNicknameChanged?.Invoke(Nickname);
 	}
 
+	private void HandleSteamRoomInviteReceived(string roomCode)
+	{
+		if (string.IsNullOrWhiteSpace(roomCode)) return;
+
+		if (SceneManager.GetActiveScene().name != CommonDefine.LOBBYSCENE ||
+			isSoloPlay || isStartingSolo || PhotonNetwork.OfflineMode)
+		{
+			Debug.Log($"[GameManager] 인게임 또는 솔로 상태이므로 Steam 방 초대({roomCode})를 무시합니다.");
+			return;
+		}
+
+		PendingInviteRoomCode = roomCode;
+		OnRoomInviteReceived?.Invoke(roomCode);
+	}
+
 	public void SyncLocalNickname()
 	{
 		if (subscribedSteamManager == null)
 		{
-			subscribedSteamManager = SteamManager.Instance;
-			if (subscribedSteamManager != null)
-			{
-				subscribedSteamManager.OnNicknameChanged += HandleSteamNicknameChanged;
-			}
+			SubscribeToSteamManager(SteamManager.Instance);
 		}
 
 		string previousCustomNickname = customNickname;
@@ -103,6 +137,59 @@ public class GameManager : MonoBehaviour
 			OnNicknameChanged?.Invoke(Nickname);
 		}
 	}
+
+	public bool SetRoomInvitePresence(string roomCode)
+	{
+		if (subscribedSteamManager == null)
+		{
+			SubscribeToSteamManager(SteamManager.Instance);
+		}
+
+		return subscribedSteamManager != null && subscribedSteamManager.SetRoomInvitePresence(roomCode);
+	}
+
+	public void ClearRoomInvitePresence()
+	{
+		subscribedSteamManager?.ClearRoomInvitePresence();
+	}
+
+	public bool OpenRoomInviteOverlay(string roomCode)
+	{
+		if (subscribedSteamManager == null)
+		{
+			SubscribeToSteamManager(SteamManager.Instance);
+		}
+
+		return subscribedSteamManager != null && subscribedSteamManager.OpenRoomInviteOverlay(roomCode);
+	}
+
+	public bool TryConsumePendingInvite(out string roomCode)
+	{
+		if (string.IsNullOrEmpty(PendingInviteRoomCode))
+		{
+			roomCode = null;
+			return false;
+		}
+
+		roomCode = PendingInviteRoomCode;
+		PendingInviteRoomCode = null;
+		return true;
+	}
+
+	public void ClearPendingInvite()
+	{
+		PendingInviteRoomCode = null;
+	}
+
+#if UNITY_EDITOR
+	public void SimulateRoomInvite(string roomCode)
+	{
+		if (SteamManager.TryParseRoomCode($"+room {roomCode}", out string parsed))
+		{
+			HandleSteamRoomInviteReceived(parsed);
+		}
+	}
+#endif
 
 	private string GetFallbackLocalNickname()
 	{

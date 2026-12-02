@@ -27,7 +27,7 @@ public class LocalizationManager : MonoBehaviour
 	}
 
 	[Header("Settings")]
-	public Language currentLanguage = Language.KR;
+	public Language currentLanguage = Language.EN;
 
 	private const string PreloadCSVPath = "Preload_CSV";
 	private const string LanguageLabel = "Localization";
@@ -50,14 +50,15 @@ public class LocalizationManager : MonoBehaviour
 		_instance = this;
 		DontDestroyOnLoad(gameObject);
 
-		// 저장된 언어 설정이 있다면 불러오기
-		if (PlayerPrefs.HasKey(languageSaveKey))
+		// 저장된 언어 설정이 있다면 불러오고, 없으면 기본값(EN) 사용
+		if (PlayerPrefs.HasKey(languageSaveKey) &&
+			Enum.TryParse(PlayerPrefs.GetString(languageSaveKey), out Language lang))
 		{
-			string savedLang = PlayerPrefs.GetString(languageSaveKey);
-			if (Enum.TryParse(savedLang, out Language lang))
-			{
-				currentLanguage = lang;
-			}
+			currentLanguage = lang;
+		}
+		else
+		{
+			currentLanguage = Language.EN;
 		}
 
 		InitializeLocalization().Forget();
@@ -447,6 +448,7 @@ public class LocalizationManager : MonoBehaviour
 
 		// 변경된 언어 설정 저장
 		PlayerPrefs.SetString(languageSaveKey, lang.ToString());
+		PlayerPrefs.Save();
 
 		InitializeLocalization().Forget();
 	}
