@@ -5,7 +5,6 @@ using Photon.Pun;
 using Potan.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Rendering;
 using Random = UnityEngine.Random;
 
 public interface ILookInteractable
@@ -25,7 +24,7 @@ public interface IMinigameInteractable
 
 //CharacterController 컴포넌트 강제 할당
 [RequireComponent(typeof(CharacterController))]
-public class PlayerController : MonoBehaviourPun, IPlayerAction, IAnimNotify
+public partial class PlayerController : MonoBehaviourPun, IPlayerAction, IAnimNotify
 {
     public int PlayerActNum { get; set; }
     public PlayerEffectPoints EffectPoints { get; private set; }
@@ -209,7 +208,7 @@ public class PlayerController : MonoBehaviourPun, IPlayerAction, IAnimNotify
                     // 도끼(MeshRenderer나 Axe이름)가 아닌 스킨드 메쉬 본체만 그림자 전용 설정
                     if (!r.name.ToLower().Contains("axe") && !r.name.ToLower().Contains("weapon"))
                     {
-                        r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                        RegisterEmoteBodyRenderer(r);
                     }
                 }
             }
@@ -241,7 +240,7 @@ public class PlayerController : MonoBehaviourPun, IPlayerAction, IAnimNotify
 
         if (obj.TryGetComponent<Renderer>(out var renderer))
         {
-            renderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            RegisterEmoteBodyRenderer(renderer);
         }
 
         foreach (Transform child in obj.transform)
@@ -286,6 +285,8 @@ public class PlayerController : MonoBehaviourPun, IPlayerAction, IAnimNotify
 
     private void OnDisable()
     {
+        if (emoteState != LocalEmoteState.None)
+            FinishEmote(cancelAnimation: true, restorePlayerCamera: gameObject.activeInHierarchy && IsEmotePhaseAllowed());
         if (!photonView.IsMine) return;
 
         if (isSubscribed && KeyInteractManager.Instance != null)
@@ -358,6 +359,7 @@ public class PlayerController : MonoBehaviourPun, IPlayerAction, IAnimNotify
     //마을 업그레이드에 돌입시 실행될 함수
     public void VillageUpgradePhase()
     {
+        FinishEmote(cancelAnimation: true, restorePlayerCamera: false);
         //플레이어 카메라를 끄고
         cam.enabled = false;
         //메인 카메라 켜기
@@ -379,8 +381,11 @@ public class PlayerController : MonoBehaviourPun, IPlayerAction, IAnimNotify
         //내 photonView가 아니면 실행하지 않는다.
         if (!photonView.IsMine)
         {
+            FinishEmote(cancelAnimation: true, restorePlayerCamera: false);
             return;
         }
+
+        if (UpdateEmote()) return;
 
         // 나무 베기 준비 상태 중 상호작용(Interact) 이외의 키 입력 시 취소 처리
         if (isPreparingTreeCut && Time.frameCount != _treeCutStartedFrame)
@@ -406,12 +411,7 @@ public class PlayerController : MonoBehaviourPun, IPlayerAction, IAnimNotify
             SetInputLocked(true);
             return;
         }
-        if (ItemOfferCanvasController.instance.isOfferPanelOpened
-        || ItemSelectionController.instance.IsItemSelectionActivated
-        || SettingCanvasController.instance.IsSettingPanelOpened
-        || BettingSystemController.instance.BettingSystemActivated
-        || (GuideBookUIController.Instance != null && GuideBookUIController.Instance.IsOpen)
-        || (TutorialGuideController.Instance != null && TutorialGuideController.Instance.IsModalOpen))
+        if (IsBlockingMenuOpen())
         {
             // 메뉴를 닫으면 같은 대상을 보고 있어도 OnLookEnter가 다시 실행되도록 한다.
             if (currentInteractable != null)
@@ -944,6 +944,7 @@ public class PlayerController : MonoBehaviourPun, IPlayerAction, IAnimNotify
         {
             return;
         }
+        if (UpdateEmoteCamera()) return;
         if (inputLocked)
         {
             lookInput = Vector2.zero; // 안전빵

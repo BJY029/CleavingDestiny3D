@@ -35,7 +35,7 @@ public class ItemOfferCanvasController : MonoBehaviour
 			? KeyInteractManager.Instance.InputActions.Player.Tab.WasPressedThisFrame()
 			: (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame);
 
-		if (isTabPressed)
+		if (isTabPressed && KeyInteractManager.Instance?.AreEmoteInputsCaptured != true)
 		{
 			//내 턴인 경우(검증용)
 			if (GameHelper.IsMyTurn())

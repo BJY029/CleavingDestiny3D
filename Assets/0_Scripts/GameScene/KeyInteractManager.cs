@@ -26,6 +26,22 @@ public class KeyInteractManager : MonoSceneSingleton<KeyInteractManager>
     private bool _isPlayerActionsEnabled = true;
     private bool _isMenuInputEnabled = true;
     private bool _isQuickSlotEnabled = true;
+    private PlayerController _emoteInputOwner;
+    private int _emoteReleaseFrame = -1;
+    private bool _suppressEmoteInteractRelease;
+    public bool AreEmoteInputsCaptured => _emoteInputOwner != null || _emoteReleaseFrame == Time.frameCount;
+
+    public void BeginEmoteInputCapture(PlayerController player)
+    {
+        _emoteInputOwner = player;
+    }
+
+    public void EndEmoteInputCapture(PlayerController player)
+    {
+        if (_emoteInputOwner != player) return;
+        _emoteInputOwner = null;
+        _emoteReleaseFrame = Time.frameCount;
+    }
 
     protected override void Awake()
     {
@@ -170,12 +186,14 @@ public class KeyInteractManager : MonoSceneSingleton<KeyInteractManager>
 
     private void HandleSprint(InputAction.CallbackContext context)
     {
+        if (AreEmoteInputsCaptured) return;
         if (!_isPlayerActionsEnabled) return; // 플레이어 액션이 비활성화된 경우 무시
         OnRunInput?.Invoke(context.performed);
     }
 
     private void HandleMousePosition(InputAction.CallbackContext context)
     {
+        if (AreEmoteInputsCaptured) return;
         if (!_isPlayerActionsEnabled) return; // 플레이어 액션이 비활성화된 경우 무시
         
         Vector2 mousePosition = context.ReadValue<Vector2>();
@@ -227,6 +245,7 @@ public class KeyInteractManager : MonoSceneSingleton<KeyInteractManager>
     // ESC 키를 누른 경우
     private void HandleMenu(InputAction.CallbackContext context)
     {
+        if (AreEmoteInputsCaptured) return;
         if (!_isMenuInputEnabled) return;
 
         // 1. ESC 스택에 등록된 메뉴 닫기 액션 우선 실행
@@ -249,23 +268,29 @@ public class KeyInteractManager : MonoSceneSingleton<KeyInteractManager>
 
     private void HandleTab(InputAction.CallbackContext context)
     {
+        if (AreEmoteInputsCaptured) return;
         OnTabKeyDown?.Invoke();
     }
 
     private void HandleGuideBook(InputAction.CallbackContext context)
     {
+        if (AreEmoteInputsCaptured) return;
         OnGuideBookKeyDown?.Invoke();
     }
 
     // 점프 키를 누른 경우 (미니게임 인터랙트)
     private void HandleInteractSpace(InputAction.CallbackContext context)
     {
+        if (AreEmoteInputsCaptured) return;
         OnInteractSpaceKeyDown?.Invoke();
     }
 
     // F 키(기본 인터랙트 키)를 누른 경우
     private void HandleInteract(InputAction.CallbackContext context)
     {
+        if (context.started) _suppressEmoteInteractRelease = AreEmoteInputsCaptured;
+        if (AreEmoteInputsCaptured || (context.canceled && _suppressEmoteInteractRelease)) return;
+
         if (context.started)
         {
             OnInteractKeyDown?.Invoke();
@@ -279,6 +304,7 @@ public class KeyInteractManager : MonoSceneSingleton<KeyInteractManager>
     // 이동 입력
     private void HandleMove(InputAction.CallbackContext context)
     {
+        if (AreEmoteInputsCaptured) return;
         if (!_isPlayerActionsEnabled) return; // 플레이어 액션이 비활성화된 경우 무시
         
         Vector2 inputVector = context.ReadValue<Vector2>();
@@ -329,6 +355,7 @@ public class KeyInteractManager : MonoSceneSingleton<KeyInteractManager>
 
     private void TriggerQuickSlot(int slotIndex)
     {
+        if (AreEmoteInputsCaptured) return;
         if (!_isQuickSlotEnabled) return;
 
         if (Time.frameCount == _lastQuickSlotFrame && _lastQuickSlotIndex == slotIndex) return;
@@ -392,7 +419,7 @@ public class KeyInteractManager : MonoSceneSingleton<KeyInteractManager>
         // }
 
         // K키로 남은 턴을 생략하고 정상 하루 종료 흐름을 테스트한다.
-        if (Keyboard.current != null && Keyboard.current.kKey.wasPressedThisFrame && TurnManager.Instance != null)
+        if (!AreEmoteInputsCaptured && Keyboard.current != null && Keyboard.current.kKey.wasPressedThisFrame && TurnManager.Instance != null)
         {
             TurnManager.Instance.FinishDayForVillageTest();
         }

@@ -40,6 +40,27 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
     public static readonly int HashSpeedZ = Animator.StringToHash("Speed_Z");
     public static readonly int HashHitReady = Animator.StringToHash("HitReady");
     public static readonly int HashHit = Animator.StringToHash("Hit");
+    private static readonly int IdleState = Animator.StringToHash("Base Layer.Idle");
+    private static readonly int DisarmEmoteState = Animator.StringToHash("Base Layer.Standing Disarm Over Shoulder");
+    private static readonly int PlayEmoteTrigger = Animator.StringToHash("PlayEmote");
+    private static readonly int EmoteIdParameter = Animator.StringToHash("EmoteId");
+    private static readonly int DisarmEmoteTag = Animator.StringToHash("EmoteDisarm");
+    private static readonly int ActionEmoteTag = Animator.StringToHash("EmoteAction");
+    private static readonly int EquipEmoteTag = Animator.StringToHash("EmoteEquip");
+    // Both shoulder clips bring the right hand behind the shoulder around frame 25 of 50.
+    private const float AxeHandoffTime = 0.5f;
+
+    private Transform axeGripParent;
+    private Transform axeStowParent;
+    private Pose axeGripPose;
+    private Vector3 axeGripScale;
+    private bool axeStowed;
+    private float emoteHandIKBlend = 1f;
+    private bool emoteRootWasActive;
+    private int? pendingEmoteId;
+    private int emoteSequence;
+    private int activeEmoteSequence;
+    private bool emoteInterrupted;
     int firstPersonLayer;
 
     private PlayerController playerController;
@@ -77,6 +98,15 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
         {
             firstPersonLayer = LayerMask.NameToLayer("FirstPersonItem"); // "FirstPerson" 레이어 인덱스 저장
             axeOriginalLayer = axeTransform.gameObject.layer; // 도끼의 원래 레이어 저장
+            axeGripParent = axeTransform.parent;
+            axeGripPose = new Pose(axeTransform.localPosition, axeTransform.localRotation);
+            axeGripScale = axeTransform.localScale;
+            if (animator != null && animator.avatar != null && animator.avatar.isValid && animator.avatar.isHuman)
+            {
+                axeStowParent = animator.GetBoneTransform(HumanBodyBones.UpperChest)
+                    ?? animator.GetBoneTransform(HumanBodyBones.Chest)
+                    ?? animator.GetBoneTransform(HumanBodyBones.Spine);
+            }
         }
 
         Transform cameraAnimationPivot = null;
@@ -326,14 +356,204 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
         }
     }
 
+    public bool HasPendingEmote => pendingEmoteId.HasValue;
+    public bool IsEmotePlaying => !emoteInterrupted && animator != null && animator.isInitialized
+        && IsEmoteTag(GetEmoteState().tagHash);
+
+    public bool TryPlayEmote(int emoteId)
+    {
+        if (emoteId < 0 || isAI || pendingEmoteId.HasValue || emoteInterrupted
+            || (PhotonNetwork.InRoom && (photonView == null || !photonView.AmOwner))
+            || !CanAnimateEmote() || animator.IsInTransition(0)
+            || animator.GetCurrentAnimatorStateInfo(0).fullPathHash != IdleState)
+        {
+            return false;
+        }
+
+        animator.SetInteger(EmoteIdParameter, emoteId);
+        animator.SetTrigger(PlayEmoteTrigger);
+        pendingEmoteId = emoteId;
+        return true;
+    }
+
+    private bool CanAnimateEmote()
+    {
+        return isActiveAndEnabled && animator != null && animator.isActiveAndEnabled
+            && animator.isInitialized && animator.HasState(0, DisarmEmoteState);
+    }
+
+    [PunRPC]
+    private void RPC_PlayEmote(int emoteId, int sequence, PhotonMessageInfo info)
+    {
+        if (emoteId < 0 || sequence <= emoteSequence || !IsRemoteEmoteOwner(info) || !CanAnimateEmote())
+        {
+            return;
+        }
+
+        // A remote Animator can still be blending out of locomotion when the owner enters the emote.
+        emoteSequence = activeEmoteSequence = sequence;
+        emoteInterrupted = false;
+        animator.SetInteger(EmoteIdParameter, emoteId);
+        animator.CrossFadeInFixedTime(DisarmEmoteState, 0.18f, 0, 0f);
+    }
+
+    public void CancelEmote()
+    {
+        if (PhotonNetwork.InRoom && (photonView == null || !photonView.AmOwner)) return;
+
+        ClearEmoteRequest();
+        int sequence = activeEmoteSequence;
+        if (sequence == 0 && !IsEmotePlaying) return;
+
+        InterruptEmote();
+        if (sequence != 0 && PhotonNetwork.InRoom)
+            photonView.RPC(nameof(RPC_CancelEmote), RpcTarget.Others, sequence);
+    }
+
+    [PunRPC]
+    private void RPC_CancelEmote(int sequence, PhotonMessageInfo info)
+    {
+        if (sequence <= 0 || sequence != activeEmoteSequence || !IsRemoteEmoteOwner(info)) return;
+        InterruptEmote();
+    }
+
+    private bool IsRemoteEmoteOwner(PhotonMessageInfo info) =>
+        !isAI && info.Sender != null && photonView != null
+        && info.Sender.ActorNumber == photonView.OwnerActorNr && !photonView.AmOwner;
+
+    private void InterruptEmote()
+    {
+        activeEmoteSequence = 0;
+        emoteInterrupted = true;
+        if (animator != null && animator.isInitialized)
+            animator.Play(IdleState, 0, 0f);
+        if (gameObject.activeInHierarchy) RestoreAxeGrip();
+        emoteHandIKBlend = 1f;
+    }
+
+#if UNITY_EDITOR
+    [ContextMenu("Test Emote on This Player")]
+    private void TestEmoteOnThisPlayer()
+    {
+        if (!Application.isPlaying || animator == null || !animator.isInitialized) return;
+
+        if (!TryPlayEmote(animator.GetInteger(EmoteIdParameter)))
+        {
+            Debug.LogWarning("Select your local player while their Animator is idle to test the emote.", this);
+        }
+    }
+#endif
+
+    private AnimatorStateInfo GetEmoteState()
+    {
+        if (animator.IsInTransition(0))
+        {
+            AnimatorStateInfo next = animator.GetNextAnimatorStateInfo(0);
+            if (next.tagHash == DisarmEmoteTag) return next;
+        }
+
+        return animator.GetCurrentAnimatorStateInfo(0);
+    }
+
+    private static bool IsEmoteTag(int tag) =>
+        tag == DisarmEmoteTag || tag == ActionEmoteTag || tag == EquipEmoteTag;
+
+    private void OnAnimatorMove()
+    {
+        if (animator == null) return;
+
+        int tag = GetEmoteState().tagHash;
+        if (pendingEmoteId is int emoteId)
+        {
+            // Send only once the owner has entered disarm. If another transition won, drop the request.
+            ClearEmoteRequest();
+            if (tag == DisarmEmoteTag)
+            {
+                activeEmoteSequence = ++emoteSequence;
+                if (PhotonNetwork.InRoom && photonView != null && photonView.AmOwner)
+                    photonView.RPC(nameof(RPC_PlayEmote), RpcTarget.Others, emoteId, activeEmoteSequence);
+            }
+        }
+
+        bool emoteActive = IsEmoteTag(tag);
+        if (!emoteActive)
+        {
+            if (!animator.IsInTransition(0)) activeEmoteSequence = 0;
+            emoteInterrupted = false;
+        }
+        // The first Idle evaluation can still carry a root delta from the blend out.
+        if (animator.applyRootMotion && !emoteActive && !emoteRootWasActive)
+        {
+            Transform root = animator.transform;
+            root.SetPositionAndRotation(root.position + animator.deltaPosition, root.rotation * animator.deltaRotation);
+        }
+
+        emoteRootWasActive = emoteActive;
+    }
+
+    private void LateUpdate()
+    {
+        if (animator == null || axeTransform == null || axeStowParent == null) return;
+
+        AnimatorStateInfo state = GetEmoteState();
+        int tag = state.tagHash;
+        bool shouldStow = !emoteInterrupted && (tag == ActionEmoteTag
+            || (tag == DisarmEmoteTag && state.normalizedTime >= AxeHandoffTime)
+            || (tag == EquipEmoteTag && state.normalizedTime < AxeHandoffTime));
+
+        if (shouldStow && !axeStowed)
+        {
+            // Preserve the axe pose on the frame the right hand lets go.
+            axeTransform.SetParent(axeStowParent, true);
+            axeStowed = true;
+        }
+        else if (!shouldStow)
+        {
+            RestoreAxeGrip();
+        }
+    }
+
+    private void OnDisable()
+    {
+        CancelEmote();
+        if (gameObject.activeInHierarchy) RestoreAxeGrip();
+        ClearEmoteRequest();
+        emoteHandIKBlend = 1f;
+        emoteRootWasActive = false;
+    }
+
+    private void ClearEmoteRequest()
+    {
+        if (!pendingEmoteId.HasValue) return;
+        if (animator != null && animator.isInitialized) animator.ResetTrigger(PlayEmoteTrigger);
+        pendingEmoteId = null;
+    }
+
+    private void RestoreAxeGrip()
+    {
+        if (!axeStowed || axeTransform == null) return;
+
+        axeTransform.SetParent(axeGripParent, false);
+        axeTransform.SetLocalPositionAndRotation(axeGripPose.position, axeGripPose.rotation);
+        axeTransform.localScale = axeGripScale;
+        axeStowed = false;
+    }
+
     private void OnAnimatorIK(int layerIndex)
     {
         if (animator == null) return;
 
-        if (enableIK && leftHandTarget != null && leftHandWeight > 0f)
+        AnimatorStateInfo state = GetEmoteState();
+        int tag = state.tagHash;
+        bool releaseLeftHand = !emoteInterrupted && (tag == DisarmEmoteTag
+            || tag == ActionEmoteTag
+            || (tag == EquipEmoteTag && state.normalizedTime < 0.8f));
+        emoteHandIKBlend = Mathf.MoveTowards(emoteHandIKBlend, releaseLeftHand ? 0f : 1f, Time.deltaTime * 10f);
+        float handWeight = enableIK ? leftHandWeight * emoteHandIKBlend : 0f;
+        if (leftHandTarget != null && handWeight > 0f)
         {
-            animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, leftHandWeight);
-            animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, leftHandWeight);
+            animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, handWeight);
+            animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, handWeight);
             animator.SetIKPosition(AvatarIKGoal.LeftHand, leftHandTarget.position);
 
             Quaternion targetRotation = leftHandTarget.rotation * Quaternion.Euler(leftHandRotOffset);
