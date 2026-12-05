@@ -6,11 +6,69 @@ public class LobbyConnectController : MonoBehaviourPunCallbacks
 {
 	// Attack commit/result RPCs carry turn identities starting with protocol 2.
 	private const string gameVersion = "2";
+	private GameManager subscribedGameManager;
 
 	private void Awake()
 	{
 		//  MasterClient  ȯ, ڵ  ȯ Ȱȭ
 		PhotonNetwork.AutomaticallySyncScene = true;
+	}
+
+	public override void OnEnable()
+	{
+		base.OnEnable();
+		SubscribeNicknameEvent();
+	}
+
+	public override void OnDisable()
+	{
+		UnsubscribeNicknameEvent();
+		base.OnDisable();
+	}
+
+	private void SubscribeNicknameEvent()
+	{
+		if (subscribedGameManager == null && GameManager.Instance != null)
+		{
+			subscribedGameManager = GameManager.Instance;
+			subscribedGameManager.OnNicknameChanged += HandleNicknameChanged;
+		}
+	}
+
+	private void UnsubscribeNicknameEvent()
+	{
+		if (subscribedGameManager != null)
+		{
+			subscribedGameManager.OnNicknameChanged -= HandleNicknameChanged;
+			subscribedGameManager = null;
+		}
+	}
+
+	private void SyncAndRefreshNickname()
+	{
+		SubscribeNicknameEvent();
+		if (GameManager.Instance != null)
+		{
+			GameManager.Instance.SyncLocalNickname();
+			RefreshNicknameUI(GameManager.Instance.Nickname);
+		}
+		else
+		{
+			RefreshNicknameUI(GameManager.ResolvePlayerNickname(PhotonNetwork.LocalPlayer, "Guest"));
+		}
+	}
+
+	private void HandleNicknameChanged(string nickname)
+	{
+		RefreshNicknameUI(nickname);
+	}
+
+	private void RefreshNicknameUI(string nickname)
+	{
+		if (LobbyUIManager.instance != null)
+		{
+			LobbyUIManager.instance.setNickname(nickname);
+		}
 	}
 
 	private void Start()
@@ -33,6 +91,8 @@ public class LobbyConnectController : MonoBehaviourPunCallbacks
 
 	private void Connect()
 	{
+		SyncAndRefreshNickname();
+
 		// 1. 서버에 완전히 연결되어 있고, 로비 참가 명령을 즉시 보낼 수 있는 상태인 경우
 		if (PhotonNetwork.IsConnectedAndReady)
 		{
@@ -90,7 +150,7 @@ public class LobbyConnectController : MonoBehaviourPunCallbacks
 		Debug.Log("AppVersion: " + PhotonNetwork.AppVersion);
 		Debug.Log("Connected: " + PhotonNetwork.IsConnected);
 		Debug.Log("In Lobby: " + PhotonNetwork.InLobby);
-		LobbyUIManager.instance.setNickname("Player" + PhotonNetwork.LocalPlayer.ActorNumber.ToString());
+		SyncAndRefreshNickname();
 
 		InitPlayerProps();
 	}
@@ -129,6 +189,8 @@ public class LobbyConnectController : MonoBehaviourPunCallbacks
 		{
 			ButtonController.Instance.SetButtonsInteractable(false);
 		}
+
+		SyncAndRefreshNickname();
 
 		PhotonNetwork.PhotonServerSettings.AppSettings.FixedRegion = "kr";
 		PhotonNetwork.ConnectUsingSettings();

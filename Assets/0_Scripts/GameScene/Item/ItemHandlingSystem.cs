@@ -1077,12 +1077,7 @@ public class ItemHandlingSystem : MonoBehaviourPunCallbacks
 
 	private static string GetPlayerName(int actorNum)
 	{
-		if (PlayerManager.Instance != null &&
-			PlayerManager.Instance.Players.TryGetValue(actorNum, out RuntimePlayerInfo playerInfo))
-			return playerInfo.playerName;
-
-		Player player = PhotonNetwork.CurrentRoom?.GetPlayer(actorNum);
-		return player == null || string.IsNullOrEmpty(player.NickName) ? $"Player_{actorNum}" : player.NickName;
+		return GameManager.ResolvePlayerNickname(actorNum);
 	}
 
 	//즉시 적용되는 아이템 실행 함수

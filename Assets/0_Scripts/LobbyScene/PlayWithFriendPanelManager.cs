@@ -26,6 +26,7 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
     [SerializeField] private Button startGameButton;    // 상대가 입장한 뒤 호스트만 사용 가능
     [SerializeField] private Button kickPlayerButton;   // 2인 방이므로 강퇴 대상은 상대 한 명
     [SerializeField] private Button leaveRoomButton;    // 시작 신호를 보내면 퇴장 차단
+    [SerializeField] private Button inviteFriendButton; // 호스트 대기 중 Steam 친구 초대 버튼
     [SerializeField] private TextMeshProUGUI roomCodeText;
     [SerializeField] private TextMeshProUGUI playerNameText;    // 상대 닉네임, 미입장 시 "---"
     [SerializeField] private CanvasGroup copyNotificationCanvasGroup;   // 복사·오류 공용 알림
@@ -44,7 +45,9 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
     private string notificationTextID;
     private bool ownsRoom;
     private bool hostLeft;
-    private const double KickCooldownSeconds = 10;
+    private GameManager subscribedGameManager;
+    private bool invitePresenceActive;
+    private const double KickCooldownSeconds = 5;
     private readonly Dictionary<string, double> kickedUsersUntil = new Dictionary<string, double>();
     private readonly Dictionary<string, double> blockedRoomsUntil = new Dictionary<string, double>();
 
@@ -53,6 +56,7 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
         base.OnEnable();
         if (LocalizationManager.Instance != null)
             LocalizationManager.Instance.OnLanguageChanged += RefreshLocalizedText;
+        SubscribeGameManager();
         RefreshLocalizedText();
     }
 
@@ -60,7 +64,26 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
     {
         if (LocalizationManager.Instance != null)
             LocalizationManager.Instance.OnLanguageChanged -= RefreshLocalizedText;
+        UnsubscribeGameManager();
         base.OnDisable();
+    }
+
+    private void SubscribeGameManager()
+    {
+        if (subscribedGameManager == null && GameManager.Instance != null)
+        {
+            subscribedGameManager = GameManager.Instance;
+            subscribedGameManager.OnRoomInviteReceived += HandleRoomInviteReceived;
+        }
+    }
+
+    private void UnsubscribeGameManager()
+    {
+        if (subscribedGameManager != null)
+        {
+            subscribedGameManager.OnRoomInviteReceived -= HandleRoomInviteReceived;
+            subscribedGameManager = null;
+        }
     }
 
     private void RefreshLocalizedText()
@@ -76,6 +99,13 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
         playWithFriendPanel.SetActive(false);
         roomPanel.SetActive(false);
         ClearNotification();
+        SubscribeGameManager();
+        TryConsumePendingInvite();
+    }
+
+    public override void OnJoinedLobby()
+    {
+        TryConsumePendingInvite();
     }
     
     private void ShowCopyNotification()
@@ -178,15 +208,49 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
     {
         if (!joined || !PhotonNetwork.InRoom) return;
         var other = OtherPlayer();
-        playerNameText.text = other == null ? "---" :
-            string.IsNullOrWhiteSpace(other.NickName) ?
-                LocalizationManager.Instance.GetFormatText(CSV_Type.UI, UI_CSV.UI_PWF_PlayerName, other.ActorNumber) : other.NickName;
+        playerNameText.text = other == null
+            ? "---"
+            : GameManager.ResolvePlayerNickname(
+                other,
+                LocalizationManager.Instance.GetFormatText(CSV_Type.UI, UI_CSV.UI_PWF_PlayerName, other.ActorNumber));
         // 일시적으로 연결이 끊긴 상대나 강퇴 처리 중인 상대를 두고 시작하지 않는다.
         bool canManage = PhotonNetwork.IsMasterClient && other != null &&
                          !other.IsInactive && !starting && !pending && !kicking && !hostLeft && !IsPlayerBlocked(other);
         startGameButton.interactable = canManage;
         kickPlayerButton.interactable = canManage;
         leaveRoomButton.interactable = !starting && !pending && !hostLeft;
+        if (inviteFriendButton != null)
+            inviteFriendButton.interactable = CanInviteFriend();
+        SyncSteamInvitePresence();
+    }
+
+    private bool CanInviteFriend()
+    {
+        return joined && PhotonNetwork.InRoom && ownsRoom && PhotonNetwork.IsMasterClient &&
+               OtherPlayer() == null && !starting && !pending && !kicking && !hostLeft &&
+               (GameManager.Instance?.CanUseSteamInvite ?? false);
+    }
+
+    private void SyncSteamInvitePresence()
+    {
+        if (CanInviteFriend())
+        {
+            if (GameManager.Instance.SetRoomInvitePresence(PhotonNetwork.CurrentRoom.Name))
+            {
+                invitePresenceActive = true;
+            }
+        }
+        else
+        {
+            ClearSteamInvitePresence();
+        }
+    }
+
+    private void ClearSteamInvitePresence()
+    {
+        if (!invitePresenceActive) return;
+        invitePresenceActive = false;
+        GameManager.Instance?.ClearRoomInvitePresence();
     }
 
     public override void OnJoinedRoom()
@@ -295,6 +359,7 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
     public override void OnLeftRoom()
     {
         if (!joined && !pending) return;
+        bool wasExiting = exiting;
         bool removed = joined && !exiting; // 자발적 퇴장이 아니면 입력 패널로 돌아가 퇴장 안내
         if (removed && !hostLeft && !ownsRoom)
             blockedRoomsUntil[roomCodeText.text] = Time.realtimeSinceStartupAsDouble + KickCooldownSeconds;
@@ -304,6 +369,10 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
         {
             playWithFriendPanel.SetActive(true);
             ShowError(notice);
+        }
+        else if (wasExiting)
+        {
+            TryConsumePendingInvite();
         }
     }
 
@@ -324,12 +393,105 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
         pending = creating = joined = starting = kicking = false;
         ownsRoom = hostLeft = false;
         kickedUsersUntil.Clear();
+        ClearSteamInvitePresence();
         PhotonNetwork.EnableCloseConnection = false;
         roomCodeText.text = string.Empty;
         playerNameText.text = "---";
         startGameButton.interactable = kickPlayerButton.interactable = false;
+        if (inviteFriendButton != null) inviteFriendButton.interactable = false;
         leaveRoomButton.interactable = true;
         SetRoomPanel(false);
+    }
+
+    private void TryJoinRoomByCode(string rawCode, bool openPanel)
+    {
+        if (openPanel)
+        {
+            exiting = false;
+            playWithFriendPanel.SetActive(true);
+            SetRoomPanel(false);
+            ClearNotification();
+        }
+
+        if (!CanEnterRoom()) return;
+
+        string code = (rawCode ?? string.Empty).Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(code))
+        {
+            ShowError(UI_CSV.UI_PWF_CodeRequired);
+            return;
+        }
+        // 패널을 닫았다 열어도 이 방의 강퇴 제한은 유지한다. 다른 방은 바로 참가할 수 있다.
+        if (blockedRoomsUntil.TryGetValue(code, out double until) && Time.realtimeSinceStartupAsDouble < until)
+        {
+            ShowError(UI_CSV.UI_PWF_RejoinCooldown);
+            return;
+        }
+
+        if (roomCodeInputField != null)
+            roomCodeInputField.text = code;
+
+        pending = true;
+        // JoinOrCreateRoom을 쓰면 오타로 새 방이 생성될 수 있으므로 참가만 요청한다.
+        if (!PhotonNetwork.JoinRoom(code))
+            FailEntry(UI_CSV.UI_PWF_JoinRequestFailed);
+    }
+
+    private void HandleRoomInviteReceived(string roomCode)
+    {
+        if (starting || (PhotonNetwork.InRoom && !joined) || PhotonNetwork.OfflineMode ||
+            (GameManager.Instance != null && (GameManager.Instance.isSoloPlay || GameManager.Instance.isStartingSolo)))
+        {
+            GameManager.Instance?.ClearPendingInvite();
+            return;
+        }
+
+        if (joined && PhotonNetwork.InRoom)
+        {
+            if (string.Equals(PhotonNetwork.CurrentRoom.Name, roomCode, StringComparison.OrdinalIgnoreCase))
+            {
+                GameManager.Instance?.ClearPendingInvite();
+                return;
+            }
+
+            exiting = true;
+            if (ownsRoom) PhotonNetwork.CurrentRoom.IsOpen = false;
+            ClearSteamInvitePresence();
+            pending = PhotonNetwork.LeaveRoom();
+            if (!pending)
+            {
+                exiting = false;
+                if (ownsRoom) PhotonNetwork.CurrentRoom.IsOpen = true;
+                RefreshRoom();
+            }
+            return;
+        }
+
+        TryConsumePendingInvite();
+    }
+
+    private void TryConsumePendingInvite()
+    {
+        if (GameManager.Instance == null || string.IsNullOrEmpty(GameManager.Instance.PendingInviteRoomCode))
+            return;
+
+        if (starting || pending || joined || PhotonNetwork.OfflineMode ||
+            GameManager.Instance.isSoloPlay || GameManager.Instance.isStartingSolo)
+            return;
+
+        if (PhotonNetwork.InRoom)
+        {
+            GameManager.Instance.ClearPendingInvite();
+            return;
+        }
+
+        if (!PhotonNetwork.IsConnectedAndReady)
+            return;
+
+        if (GameManager.Instance.TryConsumePendingInvite(out string code))
+        {
+            TryJoinRoomByCode(code, openPanel: true);
+        }
     }
     
     // --- 인스펙터의 버튼 OnClick에 연결하는 함수 ---
@@ -344,23 +506,7 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
     
     public void OnClickJoinRoomButton()
     {
-        if (!CanEnterRoom()) return;
-        string code = roomCodeInputField.text.Trim().ToUpperInvariant();
-        if (string.IsNullOrEmpty(code))
-        {
-            ShowError(UI_CSV.UI_PWF_CodeRequired);
-            return;
-        }
-        // 패널을 닫았다 열어도 이 방의 강퇴 제한은 유지한다. 다른 방은 바로 참가할 수 있다.
-        if (blockedRoomsUntil.TryGetValue(code, out double until) && Time.realtimeSinceStartupAsDouble < until)
-        {
-            ShowError(UI_CSV.UI_PWF_RejoinCooldown);
-            return;
-        }
-        pending = true;
-        // JoinOrCreateRoom을 쓰면 오타로 새 방이 생성될 수 있으므로 참가만 요청한다.
-        if (!PhotonNetwork.JoinRoom(code))
-            FailEntry(UI_CSV.UI_PWF_JoinRequestFailed);
+        TryJoinRoomByCode(roomCodeInputField.text, openPanel: false);
     }
     
     public void OnClickStartGameButton()
@@ -370,6 +516,7 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
             OtherPlayer() == null || OtherPlayer().IsInactive || IsPlayerBlocked(OtherPlayer())) return;
 
         starting = true;
+        ClearSteamInvitePresence();
         RefreshRoom();
         // 추가 입장을 닫은 뒤, 두 클라이언트가 같은 룸 속성 변경으로 시작 흐름에 진입한다.
         PhotonNetwork.CurrentRoom.IsOpen = false;
@@ -394,6 +541,16 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
             kickedUsersUntil[other.UserId] = Time.realtimeSinceStartupAsDouble + KickCooldownSeconds;
         RefreshRoom();
     }
+
+    public void OnClickInviteFriendButton()
+    {
+        bool canInvite = CanInviteFriend();
+        if (inviteFriendButton != null)
+            inviteFriendButton.interactable = canInvite;
+        if (!canInvite) return;
+
+        GameManager.Instance.OpenRoomInviteOverlay(PhotonNetwork.CurrentRoom.Name);
+    }
     
     public void OnClickExitButton()
     {
@@ -404,6 +561,7 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
         {
             // 방장이 나가는 동안 새 유저가 들어오지 못하게 먼저 닫는다.
             if (ownsRoom) PhotonNetwork.CurrentRoom.IsOpen = false;
+            ClearSteamInvitePresence();
             pending = PhotonNetwork.LeaveRoom();
             if (!pending)
             {
@@ -434,6 +592,7 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
         
         startGameButton.interactable = false;
         kickPlayerButton.interactable = false;
+        if (inviteFriendButton != null) inviteFriendButton.interactable = false;
         
         playWithFriendPanel.SetActive(true);
     }
@@ -447,6 +606,8 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
 
     private void OnDestroy()
     {
+        UnsubscribeGameManager();
+        ClearSteamInvitePresence();
         if (joined) PhotonNetwork.EnableCloseConnection = false;
         if (copyNotificationTween.isAlive) copyNotificationTween.Stop();
     }
