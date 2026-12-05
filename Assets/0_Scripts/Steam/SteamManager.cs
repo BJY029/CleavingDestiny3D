@@ -10,13 +10,11 @@ public class SteamManager : MonoSingleton<SteamManager>
     private const string RoomConnectPrefix = "+room ";
     private const int RoomCodeLength = 6;
 
-    /// <summary>
-    /// Indicates whether the Steam API is initialized.
-    /// </summary>
-    public bool isSteamInitialized = false;
+    public bool IsSteamInitialized { get; private set; }
 
     [SerializeField] private bool useSteam = true;
 
+    private bool hasInitializedApi;
     private Callback<PersonaStateChange_t> personaStateChangeCallback;
     private Callback<GameRichPresenceJoinRequested_t> richPresenceJoinRequestedCallback;
 
@@ -27,18 +25,12 @@ public class SteamManager : MonoSingleton<SteamManager>
 
     public bool TryGetNickname(out string nickname)
     {
-        if (!isSteamInitialized)
-        {
-            nickname = null;
+        nickname = null;
+        if (!IsSteamInitialized || !TrySteamCall(SteamFriends.GetPersonaName, out string rawName))
             return false;
-        }
 
-        string sanitized = SanitizeNickname(SteamFriends.GetPersonaName());
-        if (string.IsNullOrEmpty(sanitized))
-        {
-            nickname = null;
-            return false;
-        }
+        string sanitized = SanitizeNickname(rawName);
+        if (string.IsNullOrEmpty(sanitized)) return false;
 
         nickname = sanitized;
         return true;
@@ -46,53 +38,67 @@ public class SteamManager : MonoSingleton<SteamManager>
 
     protected override void OnAwake()
     {
-        if (!useSteam)
-        {
-            isSteamInitialized = false;
-            return;
-        }
+        if (!useSteam) return;
 
-        if (!SteamAPI.Init())
+        try
         {
-            Debug.LogError("SteamAPI initialization failed.");
-            return;
-        }
+            ESteamAPIInitResult result = SteamAPI.InitEx(out string error);
+            if (result != ESteamAPIInitResult.k_ESteamAPIInitResult_OK)
+            {
+                Debug.LogWarning($"Steam initialization failed ({result}): {error}", this);
+                return;
+            }
 
-        isSteamInitialized = true;
-        personaStateChangeCallback = Callback<PersonaStateChange_t>.Create(OnPersonaStateChanged);
-        richPresenceJoinRequestedCallback = Callback<GameRichPresenceJoinRequested_t>.Create(OnRichPresenceJoinRequested);
+            hasInitializedApi = true;
+            personaStateChangeCallback = Callback<PersonaStateChange_t>.Create(OnPersonaStateChanged);
+            richPresenceJoinRequestedCallback = Callback<GameRichPresenceJoinRequested_t>.Create(OnRichPresenceJoinRequested);
+            IsSteamInitialized = true;
+        }
+        catch (Exception exception)
+        {
+            LogSteamFailure("initialization", exception);
+            ShutDownSteam();
+        }
     }
 
-    // Update is called once per frame
     private void Update()
     {
-        if (!isSteamInitialized) return;
+        if (!IsSteamInitialized) return;
 
-        SteamAPI.RunCallbacks();
+        try
+        {
+            SteamAPI.RunCallbacks();
+        }
+        catch (Exception exception)
+        {
+            LogSteamFailure(nameof(SteamAPI.RunCallbacks), exception);
+            ShutDownSteam();
+        }
     }
 
     public bool SetRoomInvitePresence(string roomCode)
     {
-        if (!isSteamInitialized || string.IsNullOrWhiteSpace(roomCode)) return false;
+        if (!IsSteamInitialized || string.IsNullOrWhiteSpace(roomCode)) return false;
 
         string code = roomCode.Trim().ToUpperInvariant();
-        return SteamFriends.SetRichPresence("connect", RoomConnectPrefix + code);
+        return TrySteamCall(() => SteamFriends.SetRichPresence("connect", RoomConnectPrefix + code),
+            out bool registered, nameof(SteamFriends.SetRichPresence)) && registered;
     }
 
     public void ClearRoomInvitePresence()
     {
-        if (!isSteamInitialized) return;
-
-        SteamFriends.ClearRichPresence();
+        if (IsSteamInitialized) TrySteamAction(SteamFriends.ClearRichPresence);
     }
 
     public bool OpenRoomInviteOverlay(string roomCode)
     {
-        if (!isSteamInitialized || string.IsNullOrWhiteSpace(roomCode)) return false;
+        if (!IsSteamInitialized || string.IsNullOrWhiteSpace(roomCode)) return false;
+        if (!TrySteamCall(SteamUtils.IsOverlayEnabled, out bool overlayEnabled) || !overlayEnabled)
+            return false;
 
         string code = roomCode.Trim().ToUpperInvariant();
-        SteamFriends.ActivateGameOverlayInviteDialogConnectString(RoomConnectPrefix + code);
-        return true;
+        return TrySteamAction(() => SteamFriends.ActivateGameOverlayInviteDialogConnectString(RoomConnectPrefix + code),
+            nameof(SteamFriends.ActivateGameOverlayInviteDialogConnectString));
     }
 
     public bool TryGetLaunchInviteRoomCode(out string roomCode)
@@ -114,14 +120,15 @@ public class SteamManager : MonoSingleton<SteamManager>
             }
         }
 
-        if (isSteamInitialized && SteamApps.GetLaunchCommandLine(out string cmdLine, 256) > 0)
-        {
-            if (TryParseRoomCode(cmdLine, out roomCode))
-                return true;
-        }
-
         roomCode = null;
-        return false;
+        return IsSteamInitialized &&
+               TrySteamCall(ReadSteamLaunchCommandLine, out string cmdLine, nameof(SteamApps.GetLaunchCommandLine)) &&
+               TryParseRoomCode(cmdLine, out roomCode);
+    }
+
+    private static string ReadSteamLaunchCommandLine()
+    {
+        return SteamApps.GetLaunchCommandLine(out string cmdLine, 256) > 0 ? cmdLine : null;
     }
 
     public static bool TryParseRoomCode(string connectString, out string roomCode)
@@ -160,7 +167,7 @@ public class SteamManager : MonoSingleton<SteamManager>
 
     private void OnRichPresenceJoinRequested(GameRichPresenceJoinRequested_t param)
     {
-        if (!isSteamInitialized) return;
+        if (!IsSteamInitialized) return;
 
         if (TryParseRoomCode(param.m_rgchConnect, out string roomCode))
         {
@@ -170,9 +177,10 @@ public class SteamManager : MonoSingleton<SteamManager>
 
     private void OnPersonaStateChanged(PersonaStateChange_t param)
     {
-        if (!isSteamInitialized) return;
+        if (!IsSteamInitialized) return;
         if ((param.m_nChangeFlags & EPersonaChange.k_EPersonaChangeName) == 0) return;
-        if (param.m_ulSteamID != SteamUser.GetSteamID().m_SteamID) return;
+        if (!TrySteamCall(SteamUser.GetSteamID, out CSteamID steamId) || param.m_ulSteamID != steamId.m_SteamID)
+            return;
 
         if (TryGetNickname(out string newName))
         {
@@ -203,18 +211,70 @@ public class SteamManager : MonoSingleton<SteamManager>
     protected override void OnApplicationQuit()
     {
         base.OnApplicationQuit();
+        ShutDownSteam();
+    }
 
-        personaStateChangeCallback?.Dispose();
-        personaStateChangeCallback = null;
+    protected override void OnDestroy()
+    {
+        ShutDownSteam();
+        base.OnDestroy();
+    }
 
-        richPresenceJoinRequestedCallback?.Dispose();
-        richPresenceJoinRequestedCallback = null;
+    private void ShutDownSteam()
+    {
+        bool clearPresence = IsSteamInitialized;
+        IsSteamInitialized = false;
 
-        if (isSteamInitialized)
+        if (personaStateChangeCallback != null)
         {
-            SteamFriends.ClearRichPresence();
-            SteamAPI.Shutdown();
-            isSteamInitialized = false;
+            TrySteamAction(personaStateChangeCallback.Dispose, nameof(personaStateChangeCallback));
+            personaStateChangeCallback = null;
         }
+
+        if (richPresenceJoinRequestedCallback != null)
+        {
+            TrySteamAction(richPresenceJoinRequestedCallback.Dispose, nameof(richPresenceJoinRequestedCallback));
+            richPresenceJoinRequestedCallback = null;
+        }
+
+        if (clearPresence) TrySteamAction(SteamFriends.ClearRichPresence);
+        if (!hasInitializedApi) return;
+
+        hasInitializedApi = false;
+        TrySteamAction(SteamAPI.Shutdown);
+    }
+
+    private bool TrySteamAction(Action action, string operation = null)
+    {
+        try
+        {
+            action();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            LogSteamFailure(operation ?? action.Method.Name, exception);
+            return false;
+        }
+    }
+
+    private bool TrySteamCall<T>(Func<T> call, out T result, string operation = null)
+    {
+        try
+        {
+            result = call();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            LogSteamFailure(operation ?? call.Method.Name, exception);
+            result = default;
+            return false;
+        }
+    }
+
+    private void LogSteamFailure(string operation, Exception exception)
+    {
+        Debug.LogWarning($"Steam {operation} failed: {exception}", this);
     }
 }

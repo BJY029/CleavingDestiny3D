@@ -544,7 +544,11 @@ public class PlayWithFriendPanelManager : MonoBehaviourPunCallbacks
 
     public void OnClickInviteFriendButton()
     {
-        if (!CanInviteFriend()) return;
+        bool canInvite = CanInviteFriend();
+        if (inviteFriendButton != null)
+            inviteFriendButton.interactable = canInvite;
+        if (!canInvite) return;
+
         GameManager.Instance.OpenRoomInviteOverlay(PhotonNetwork.CurrentRoom.Name);
     }
     

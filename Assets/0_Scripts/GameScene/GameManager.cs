@@ -23,7 +23,7 @@ public class GameManager : MonoBehaviour
 	public event Action<string> OnRoomInviteReceived;
 
 	public string Nickname => !string.IsNullOrEmpty(customNickname) ? customNickname : GetFallbackLocalNickname();
-	public bool CanUseSteamInvite => subscribedSteamManager != null && subscribedSteamManager.isSteamInitialized;
+	public bool CanUseSteamInvite => subscribedSteamManager != null && subscribedSteamManager.IsSteamInitialized;
 	public string PendingInviteRoomCode { get; private set; }
 
 	private void Awake()
