@@ -45,6 +45,7 @@ public class GameExitHandler : MonoBehaviourPunCallbacks
         //방 안에 있으면
         if (PhotonNetwork.InRoom)
         {
+            MatchResultManager.Instance?.RecordAbandonLoss();
             GameSessionRewardManager.DiscardReward();
             //씬 이동 동기화 해제
             PhotonNetwork.AutomaticallySyncScene = false;

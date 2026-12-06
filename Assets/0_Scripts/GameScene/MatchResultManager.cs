@@ -21,6 +21,7 @@ public class MatchResultManager : MonoBehaviourPunCallbacks
     private float delay = 3.0f;
     private string aiAttachedKey;
     private bool hasStartedEndPresentation;
+    private bool hasRecordedMatchStats;
 
     [SerializeField] private GameEndedCanvasController gameEndedCanvasController;
     [SerializeField] private CanvasGroup GameCanvasCG;
@@ -223,6 +224,7 @@ public class MatchResultManager : MonoBehaviourPunCallbacks
 
         //주운 나뭇가지 저장(중간 탈주시 인정안함)
         GameSessionRewardManager.ConfirmRewards(LoserActorNum);
+        RecordLocalMatchStats(LoserActorNum, reason, resolveTurnIndex);
 
         BeginEndPresentation(LoserActorNum, reason, resolveTurnIndex);
     }
@@ -249,8 +251,79 @@ public class MatchResultManager : MonoBehaviourPunCallbacks
 
         //주운 나뭇가지 저장(중간 탈주시 인정안함)
         GameSessionRewardManager.ConfirmRewards(LoserActor);
+        RecordLocalMatchStats(LoserActor, reason, resolvedTurn);
 
         BeginEndPresentation(LoserActor, reason, resolvedTurn);
+    }
+
+    public void RecordAbandonLoss()
+    {
+        if (_isResultResolved || hasRecordedMatchStats) return;
+        if (!PhotonNetwork.InRoom || PhotonNetwork.LocalPlayer == null) return;
+
+        int currentTurn = PhotonPropertyHelper.GetRoomProp<int>(RoomPropKeys.TurnIndex, 0);
+        RecordLocalMatchStats(PhotonNetwork.LocalPlayer.ActorNumber, MatchResultReason.PlayerLeft, currentTurn);
+    }
+
+    public static bool TryResolveCurrentStatMode(out GameStatMode mode)
+    {
+        if (GameManager.Instance != null && GameManager.Instance.isTutorial)
+        {
+            mode = default;
+            return false;
+        }
+
+        if ((GameManager.Instance != null && GameManager.Instance.isSoloPlay) || PhotonNetwork.OfflineMode)
+        {
+            mode = GameStatMode.SoloAI;
+            return true;
+        }
+
+        var roomProps = PhotonNetwork.CurrentRoom?.CustomProperties;
+        if (roomProps != null && roomProps[PlayWithFriendPanelManager.FriendRoomProperty] is true)
+        {
+            mode = GameStatMode.FriendMatch;
+            return true;
+        }
+
+        mode = GameStatMode.QuickMatch;
+        return true;
+    }
+
+    private void RecordLocalMatchStats(int loserActorNum, MatchResultReason reason, int resolvedTurnIndex)
+    {
+        if (hasRecordedMatchStats) return;
+        if (!PhotonNetwork.InRoom || PhotonNetwork.LocalPlayer == null) return;
+        if (!TryResolveCurrentStatMode(out GameStatMode mode)) return;
+
+        int localActor = PhotonNetwork.LocalPlayer.ActorNumber;
+        MatchResultType result = loserActorNum == -1
+            ? MatchResultType.Draw
+            : loserActorNum == localActor ? MatchResultType.Loss : MatchResultType.Win;
+
+        hasRecordedMatchStats = true;
+
+        double startTime = PhotonPropertyHelper.GetRoomProp<double>(RoomPropKeys.MatchStartTime, -1d);
+        int playTimeSeconds = startTime > 0d
+            ? Mathf.Max(0, (int)Math.Round(PhotonNetwork.Time - startTime))
+            : 0;
+
+        var snapshot = new MatchStatsSnapshot
+        {
+            mode = mode,
+            result = result,
+            reason = reason,
+            damageDealt = Mathf.Max(0, PhotonPropertyHelper.GetPlayerProp<int>(localActor, PlayerPropKeys.CumulativeDamage, 0)),
+            damageReceived = Mathf.Max(0, Mathf.RoundToInt(PhotonPropertyHelper.GetPlayerProp<float>(localActor, PlayerPropKeys.CumulativeDamageReceived, 0f))),
+            itemsUsed = Mathf.Max(0, PhotonPropertyHelper.GetPlayerProp<int>(localActor, PlayerPropKeys.ItemsUsedCount, 0)),
+            goldSpent = Mathf.Max(0, PhotonPropertyHelper.GetPlayerProp<int>(localActor, PlayerPropKeys.CumulativeGoldSpent, 0)),
+            playTimeSeconds = playTimeSeconds,
+            roundsPlayed = Mathf.Max(0, PhotonPropertyHelper.GetRoomProp<int>(RoomPropKeys.CurrentDay, 1)),
+        };
+
+        SaveManager.Initialize();
+        PlayerProfile.RecordMatchStats(snapshot);
+        SaveManager.Save();
     }
 
     private void BeginEndPresentation(int loserActorNum, MatchResultReason reason, int turnIndex)

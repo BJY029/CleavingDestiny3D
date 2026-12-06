@@ -176,10 +176,11 @@ public static class SaveManager
     {
         return new PlayerSaveData
         {
-            version = 1,
+            version = 2,
             branchCount = 0,
             ownedAxeSkinIdx = new() { "axe_basic" },
-            equippedAxeSkinId = "axe_basic"
+            equippedAxeSkinId = "axe_basic",
+            stats = new PlayerStatsData()
         };
     }
 

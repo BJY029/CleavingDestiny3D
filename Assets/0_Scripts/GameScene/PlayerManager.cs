@@ -620,6 +620,10 @@ public class PlayerManager : MonoBehaviourPunCallbacks
 			{ PlayerPropKeys.Item_LegendaryWeight, playerSetting.legendaryWeight},
 			{ PlayerPropKeys.VDamageProcessCompleted, false},
 			{ PlayerPropKeys.PDamageProcessCompleted, false},
+			{ PlayerPropKeys.CumulativeDamage, 0},
+			{ PlayerPropKeys.CumulativeDamageReceived, 0f},
+			{ PlayerPropKeys.ItemsUsedCount, 0},
+			{ PlayerPropKeys.CumulativeGoldSpent, 0},
 		};
 		PhotonNetwork.LocalPlayer.SetCustomProperties(ht);
 
@@ -684,6 +688,10 @@ public class PlayerManager : MonoBehaviourPunCallbacks
 			{ $"{PlayerPropKeys.Item_LegendaryWeight}_{rp.actorNumber}", playerSetting.legendaryWeight},
 			{ $"{PlayerPropKeys.VDamageProcessCompleted}_{rp.actorNumber}", false},
 			{ $"{PlayerPropKeys.PDamageProcessCompleted}_{rp.actorNumber}", false},
+			{ $"{PlayerPropKeys.CumulativeDamage}_{rp.actorNumber}", 0},
+			{ $"{PlayerPropKeys.CumulativeDamageReceived}_{rp.actorNumber}", 0f},
+			{ $"{PlayerPropKeys.ItemsUsedCount}_{rp.actorNumber}", 0},
+			{ $"{PlayerPropKeys.CumulativeGoldSpent}_{rp.actorNumber}", 0},
 			{ItemPropKeys.INV(rp.actorNumber), ItemInfoSerializer.MakeEmptyInv(playerSetting.inventoryCapacity) },
 			{ItemPropKeys.INV_NEWDRUG(rp.actorNumber), false },
 			{ItemPropKeys.INV_CAPACITY(rp.actorNumber), playerSetting.inventoryCapacity },

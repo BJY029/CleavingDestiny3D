@@ -43,9 +43,11 @@ public static class PlayerProfile
 
     public static event Action<int> OnBranchCountChanged;
     public static event Action OnAxeSkinChanged;
+    public static event Action OnStatsChanged;
 
 
     private static readonly List<string> ownedAxeSkinIds = new();
+    private static PlayerStatsData stats = new();
 
     public static void Initialize(PlayerSaveData saveData)
     {
@@ -60,20 +62,47 @@ public static class PlayerProfile
 
         EquippedAxeSkinId = saveData.equippedAxeSkinId;
 
+        stats = saveData.stats != null ? saveData.stats.Clone() : new PlayerStatsData();
+        stats.EnsureInitializedAndSanitize();
+
         OnBranchCountChanged?.Invoke(BranchCount);
         OnAxeSkinChanged?.Invoke();
         OnCharacterSkinChanged?.Invoke();
+        OnStatsChanged?.Invoke();
     }
 
     public static PlayerSaveData CreateSaveData()
     {
         return new PlayerSaveData
         {
+            version = 2,
             branchCount = BranchCount,
             ownedAxeSkinIdx = new List<string>(ownedAxeSkinIds),
             equippedAxeSkinId = EquippedAxeSkinId,
-            equippedCharacterSkinId = EquippedCharacterSkinId
+            equippedCharacterSkinId = EquippedCharacterSkinId,
+            stats = stats != null ? stats.Clone() : new PlayerStatsData()
         };
+    }
+
+    public static ModeStatsRecord GetStats(GameStatMode mode)
+    {
+        stats ??= new PlayerStatsData();
+        return stats.GetModeStatsSnapshot(mode);
+    }
+
+    public static ModeStatsRecord GetTotalStats()
+    {
+        stats ??= new PlayerStatsData();
+        return stats.GetTotalStats();
+    }
+
+    public static void RecordMatchStats(MatchStatsSnapshot snapshot)
+    {
+        if (snapshot.result == MatchResultType.None) return;
+
+        stats ??= new PlayerStatsData();
+        stats.ApplyMatch(snapshot);
+        OnStatsChanged?.Invoke();
     }
 
     public static void AddBranch(int amount)
