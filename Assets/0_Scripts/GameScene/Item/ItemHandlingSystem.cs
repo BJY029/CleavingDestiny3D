@@ -847,15 +847,15 @@ public class ItemHandlingSystem : MonoBehaviourPunCallbacks
 		_statusSystem.TickTurnEnd(cmd.attackerNum);
 
 
+		// 누적 데미지를 먼저 저장해야 TreeHP <= 0 종료 판정 시 막타 피해가 누락되지 않는다.
+		int cumulativeDamage = PhotonPropertyHelper.GetPlayerProp<int>(cmd.attackerNum, PlayerPropKeys.CumulativeDamage, 0);
+		cumulativeDamage += dmg.finalDamage;
+		PhotonPropertyHelper.SetPlayerProp(cmd.attackerNum, PlayerPropKeys.CumulativeDamage, cumulativeDamage);
+
 		//나무 데미지 업데이트
 		float hp = PhotonPropertyHelper.GetRoomProp<float>(RoomPropKeys.TreeHP);
 		hp -= dmg.finalDamage;
 		PhotonPropertyHelper.SetRoomProp(RoomPropKeys.TreeHP, hp);
-
-		// 누적 데미지 저장
-		int cumulativeDamage = PhotonPropertyHelper.GetPlayerProp<int>(cmd.attackerNum, PlayerPropKeys.CumulativeDamage, 0);
-		cumulativeDamage += dmg.finalDamage;
-		PhotonPropertyHelper.SetPlayerProp(cmd.attackerNum, PlayerPropKeys.CumulativeDamage, cumulativeDamage);
 
 		NotifyTreeDamagedForNewDrugMission(cmd.attackerNum, dmg.finalDamage, hp);
 

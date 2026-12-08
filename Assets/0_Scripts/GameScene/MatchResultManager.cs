@@ -21,6 +21,14 @@ public class MatchResultManager : MonoBehaviourPunCallbacks
     private float delay = 3.0f;
     private string aiAttachedKey;
     private bool hasStartedEndPresentation;
+    private bool hasRecordedMatchStats;
+    private bool hasDepartedOpponent;
+    private int departedOpponentActor;
+    private string departedOpponentName;
+    private int departedOpponentDamageDealt;
+    private int departedOpponentDamageReceived;
+    private int departedOpponentItemsUsed;
+    private int departedOpponentGoldSpent;
 
     [SerializeField] private GameEndedCanvasController gameEndedCanvasController;
     [SerializeField] private CanvasGroup GameCanvasCG;
@@ -223,6 +231,7 @@ public class MatchResultManager : MonoBehaviourPunCallbacks
 
         //주운 나뭇가지 저장(중간 탈주시 인정안함)
         GameSessionRewardManager.ConfirmRewards(LoserActorNum);
+        RecordLocalMatchStats(LoserActorNum, reason, resolveTurnIndex);
 
         BeginEndPresentation(LoserActorNum, reason, resolveTurnIndex);
     }
@@ -249,8 +258,195 @@ public class MatchResultManager : MonoBehaviourPunCallbacks
 
         //주운 나뭇가지 저장(중간 탈주시 인정안함)
         GameSessionRewardManager.ConfirmRewards(LoserActor);
+        RecordLocalMatchStats(LoserActor, reason, resolvedTurn);
 
         BeginEndPresentation(LoserActor, reason, resolvedTurn);
+    }
+
+    public void RecordAbandonLoss()
+    {
+        if (_isResultResolved || hasRecordedMatchStats) return;
+        if (!PhotonNetwork.InRoom || PhotonNetwork.LocalPlayer == null) return;
+
+        int currentTurn = PhotonPropertyHelper.GetRoomProp<int>(RoomPropKeys.TurnIndex, 0);
+        RecordLocalMatchStats(PhotonNetwork.LocalPlayer.ActorNumber, MatchResultReason.PlayerLeft, currentTurn);
+    }
+
+    public static bool TryResolveCurrentStatMode(out GameStatMode mode)
+    {
+        if (GameManager.Instance != null && GameManager.Instance.isTutorial)
+        {
+            mode = default;
+            return false;
+        }
+
+        if ((GameManager.Instance != null && GameManager.Instance.isSoloPlay) || PhotonNetwork.OfflineMode)
+        {
+            mode = GameStatMode.SoloAI;
+            return true;
+        }
+
+        var roomProps = PhotonNetwork.CurrentRoom?.CustomProperties;
+        if (roomProps != null && roomProps[PlayWithFriendPanelManager.FriendRoomProperty] is true)
+        {
+            mode = GameStatMode.FriendMatch;
+            return true;
+        }
+
+        mode = GameStatMode.QuickMatch;
+        return true;
+    }
+
+    public void CacheDepartedOpponent(Player otherPlayer)
+    {
+        if (otherPlayer == null) return;
+
+        hasDepartedOpponent = true;
+        departedOpponentActor = otherPlayer.ActorNumber;
+        departedOpponentName = GameManager.ResolvePlayerNickname(otherPlayer);
+
+        var props = otherPlayer.CustomProperties;
+        departedOpponentDamageDealt = Mathf.Max(0, PhotonPropertyHelper.GetHashtableValue(props, PlayerPropKeys.CumulativeDamage, 0));
+        departedOpponentDamageReceived = Mathf.Max(0, Mathf.RoundToInt(PhotonPropertyHelper.GetHashtableValue(props, PlayerPropKeys.CumulativeDamageReceived, 0f)));
+        departedOpponentItemsUsed = Mathf.Max(0, PhotonPropertyHelper.GetHashtableValue(props, PlayerPropKeys.ItemsUsedCount, 0));
+        departedOpponentGoldSpent = Mathf.Max(0, PhotonPropertyHelper.GetHashtableValue(props, PlayerPropKeys.CumulativeGoldSpent, 0));
+    }
+
+    private void ResolveOpponentInfo(
+        int localActor,
+        GameStatMode mode,
+        out string opponentName,
+        out bool opponentIsAI,
+        out int dmgDealt,
+        out int dmgReceived,
+        out int itemsUsed,
+        out int goldSpent)
+    {
+        opponentName = string.Empty;
+        opponentIsAI = false;
+        dmgDealt = 0;
+        dmgReceived = 0;
+        itemsUsed = 0;
+        goldSpent = 0;
+
+        foreach (Player p in PhotonNetwork.PlayerList)
+        {
+            if (p == null || p.ActorNumber == localActor) continue;
+
+            opponentName = GameManager.ResolvePlayerNickname(p);
+            opponentIsAI = false;
+            var props = p.CustomProperties;
+            dmgDealt = Mathf.Max(0, PhotonPropertyHelper.GetHashtableValue(props, PlayerPropKeys.CumulativeDamage, 0));
+            dmgReceived = Mathf.Max(0, Mathf.RoundToInt(PhotonPropertyHelper.GetHashtableValue(props, PlayerPropKeys.CumulativeDamageReceived, 0f)));
+            itemsUsed = Mathf.Max(0, PhotonPropertyHelper.GetHashtableValue(props, PlayerPropKeys.ItemsUsedCount, 0));
+            goldSpent = Mathf.Max(0, PhotonPropertyHelper.GetHashtableValue(props, PlayerPropKeys.CumulativeGoldSpent, 0));
+            return;
+        }
+
+        if (PlayerManager.Instance != null && PlayerManager.Instance.Players != null)
+        {
+            foreach (var kvp in PlayerManager.Instance.Players)
+            {
+                if (kvp.Key == localActor) continue;
+
+                RuntimePlayerInfo info = kvp.Value;
+                if (info.isAI)
+                {
+                    opponentName = string.IsNullOrEmpty(info.playerName) ? "Bot" : info.playerName;
+                    opponentIsAI = true;
+                    dmgDealt = Mathf.Max(0, PhotonPropertyHelper.GetPlayerProp<int>(info.actorNumber, PlayerPropKeys.CumulativeDamage, 0));
+                    dmgReceived = Mathf.Max(0, Mathf.RoundToInt(PhotonPropertyHelper.GetPlayerProp<float>(info.actorNumber, PlayerPropKeys.CumulativeDamageReceived, 0f)));
+                    itemsUsed = Mathf.Max(0, PhotonPropertyHelper.GetPlayerProp<int>(info.actorNumber, PlayerPropKeys.ItemsUsedCount, 0));
+                    goldSpent = Mathf.Max(0, PhotonPropertyHelper.GetPlayerProp<int>(info.actorNumber, PlayerPropKeys.CumulativeGoldSpent, 0));
+                    return;
+                }
+
+                if (hasDepartedOpponent && departedOpponentActor == info.actorNumber)
+                {
+                    opponentName = departedOpponentName ?? string.Empty;
+                    opponentIsAI = false;
+                    dmgDealt = departedOpponentDamageDealt;
+                    dmgReceived = departedOpponentDamageReceived;
+                    itemsUsed = departedOpponentItemsUsed;
+                    goldSpent = departedOpponentGoldSpent;
+                    return;
+                }
+
+                opponentName = info.playerName ?? string.Empty;
+                opponentIsAI = false;
+                return;
+            }
+        }
+
+        if (hasDepartedOpponent)
+        {
+            opponentName = departedOpponentName ?? string.Empty;
+            opponentIsAI = false;
+            dmgDealt = departedOpponentDamageDealt;
+            dmgReceived = departedOpponentDamageReceived;
+            itemsUsed = departedOpponentItemsUsed;
+            goldSpent = departedOpponentGoldSpent;
+            return;
+        }
+
+        if (mode == GameStatMode.SoloAI)
+        {
+            opponentName = "Bot";
+            opponentIsAI = true;
+        }
+    }
+
+    private void RecordLocalMatchStats(int loserActorNum, MatchResultReason reason, int resolvedTurnIndex)
+    {
+        if (hasRecordedMatchStats) return;
+        if (!PhotonNetwork.InRoom || PhotonNetwork.LocalPlayer == null) return;
+        if (!TryResolveCurrentStatMode(out GameStatMode mode)) return;
+
+        int localActor = PhotonNetwork.LocalPlayer.ActorNumber;
+        MatchResultType result = loserActorNum == -1
+            ? MatchResultType.Draw
+            : loserActorNum == localActor ? MatchResultType.Loss : MatchResultType.Win;
+
+        hasRecordedMatchStats = true;
+
+        double startTime = PhotonPropertyHelper.GetRoomProp<double>(RoomPropKeys.MatchStartTime, -1d);
+        int playTimeSeconds = startTime > 0d
+            ? Mathf.Max(0, (int)Math.Round(PhotonNetwork.Time - startTime))
+            : 0;
+
+        ResolveOpponentInfo(
+            localActor,
+            mode,
+            out string opponentName,
+            out bool opponentIsAI,
+            out int opponentDamageDealt,
+            out int opponentDamageReceived,
+            out int opponentItemsUsed,
+            out int opponentGoldSpent);
+
+        var snapshot = new MatchStatsSnapshot
+        {
+            mode = mode,
+            result = result,
+            reason = reason,
+            playedAtUnixSeconds = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            damageDealt = Mathf.Max(0, PhotonPropertyHelper.GetPlayerProp<int>(localActor, PlayerPropKeys.CumulativeDamage, 0)),
+            damageReceived = Mathf.Max(0, Mathf.RoundToInt(PhotonPropertyHelper.GetPlayerProp<float>(localActor, PlayerPropKeys.CumulativeDamageReceived, 0f))),
+            itemsUsed = Mathf.Max(0, PhotonPropertyHelper.GetPlayerProp<int>(localActor, PlayerPropKeys.ItemsUsedCount, 0)),
+            goldSpent = Mathf.Max(0, PhotonPropertyHelper.GetPlayerProp<int>(localActor, PlayerPropKeys.CumulativeGoldSpent, 0)),
+            playTimeSeconds = playTimeSeconds,
+            roundsPlayed = Mathf.Max(0, PhotonPropertyHelper.GetRoomProp<int>(RoomPropKeys.CurrentDay, 1)),
+            opponentName = opponentName,
+            opponentIsAI = opponentIsAI,
+            opponentDamageDealt = opponentDamageDealt,
+            opponentDamageReceived = opponentDamageReceived,
+            opponentItemsUsed = opponentItemsUsed,
+            opponentGoldSpent = opponentGoldSpent,
+        };
+
+        SaveManager.Initialize();
+        PlayerProfile.RecordMatchStats(snapshot);
+        SaveManager.Save();
     }
 
     private void BeginEndPresentation(int loserActorNum, MatchResultReason reason, int turnIndex)
