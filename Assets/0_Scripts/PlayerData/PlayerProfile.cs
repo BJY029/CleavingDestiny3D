@@ -96,6 +96,18 @@ public static class PlayerProfile
         return stats.GetTotalStats();
     }
 
+    public static IReadOnlyList<MatchHistoryEntry> GetRecentMatches()
+    {
+        stats ??= new PlayerStatsData();
+        return stats.GetRecentMatchesSnapshot();
+    }
+
+    public static IReadOnlyList<MatchHistoryEntry> GetRecentMatches(GameStatMode mode)
+    {
+        stats ??= new PlayerStatsData();
+        return stats.GetRecentMatchesSnapshot(mode);
+    }
+
     public static void RecordMatchStats(MatchStatsSnapshot snapshot)
     {
         if (snapshot.result == MatchResultType.None) return;
