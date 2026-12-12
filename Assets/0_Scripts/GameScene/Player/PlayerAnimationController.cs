@@ -1,7 +1,5 @@
 using UnityEngine;
 using Photon.Pun;
-using PrimeTween;
-using Cysharp.Threading.Tasks;
 using System;
 using Random = UnityEngine.Random;
 
@@ -17,8 +15,6 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
     [SerializeField] private float shakeDuration = 0.4f;
     [SerializeField] private int shakeFrequency = 10;
 
-    [Header("AI Sound Settings")]
-    [SerializeField] private float aiHitSoundDelay = 0.4f; // AI 타격음 지연 시간 (초)
 
     [Header("Tween Animation Parts")]
     [SerializeField] Transform axeTransform; // 도끼 트랜스폼
@@ -59,6 +55,8 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
 
         if (TryGetComponent(out playerController))
         {
+            // CharacterController and network transforms own the root, including during strikes.
+            if (animator) animator.applyRootMotion = false;
             animNotify = playerController;
         }
         else if (TryGetComponent(out aiController))
@@ -111,11 +109,6 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
         animator.SetFloat(HashSpeedZ, 0f);
     }
 
-    public void UpdateCamera(Vector2 lookDelta)
-    {
-        // Sway 제거: 필요 시 시점 회전이나 추가 연출 확장용 빈 메서드 유지
-    }
-
     // Hit 애니메이션 실행
     public void PlayHitAnimation()
     {
@@ -162,8 +155,6 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
         animator.SetBool(HashHitReady, isReady);
     }
 
-    [Header("Hit Timing Settings")]
-    [SerializeField] private float playerHitSoundDelay = 0.35f; // 플레이어 타격음 및 임팩트 지연 시간 (초)
 
     [PunRPC]
     private void RPC_PlayHit(int turnIndex, int nonce)
@@ -172,6 +163,7 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
         queuedTurnIndex = turnIndex;
         queuedNonce = nonce;
         strikeQueued = true;
+        animator.SetFloat(StrikeSpeed, WindupSpeed);
         // A fast second F can arrive before Idle has entered HitReady_Start.
         // Keep the path to that state open until the strike state consumes Hit.
         animator.SetBool(HashHitReady, true);
@@ -184,48 +176,146 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
         if (stateKey != 1 || !strikeQueued) return;
         strikeQueued = false;
         animator.SetBool(HashHitReady, false);
-        int turnIndex = queuedTurnIndex;
-        int nonce = queuedNonce;
+        swinging = true;
+        strikeProgress = 0;
+        impacted = false;
+        embedded = false;
+        loadTime = 0;
+        impactHold = 0;
+        swingSoundPlayed = false;
+        tree = TreeStatus.Instance ? TreeStatus.Instance.DamageVisual : null;
+    }
 
+    private bool swinging;
+    private bool impacted;
+    private bool embedded;
+    private Vector3 embeddedLocal;
+    private TreeDamageVisual tree;
+    private Vector3 contact;
+    private bool hasContact;
+    private static readonly int StrikeState = Animator.StringToHash("Hit_3H");
+    private static readonly int StrikeSpeed = Animator.StringToHash("StrikeSpeed");
+    private const float WindupSpeed = 0.85f;
+    private float loadTime;
+    private float impactHold;
+    private bool swingSoundPlayed;
+    // AS_ToolAxeVStree_Left_3H reaches the trunk at frame 39 of 147.
+    private const float ImpactTime = 39f / 147f;
+    private static readonly Vector3 BladeInPivot = new(-0.75f, 0.73f, -0.05f);
+
+    private float strikeProgress;
+    private float gazeWeight;
+    private Vector3 gazePoint;
+
+    private float GetStrikeSpeed(float progress)
+    {
+        // Slow almost to rest at the end of the windup. Time the hold independently
+        // of the frame that first crosses the threshold, including at low frame rates.
+        if (progress < 0.59f) return WindupSpeed;
+        if (progress < 1f && loadTime < 0.18f)
+        {
+            loadTime += Time.deltaTime;
+            return 0.075f;
+        }
+        if (progress < 1f) return 2.9f;
+        // Pause only this animation state. The tree, particles and camera keep moving.
+        if (impactHold < 0.06f)
+        {
+            impactHold += Time.deltaTime;
+            return 0;
+        }
+        if (progress < 1.42f) return 0.9f;
+        return 1.3f;
+    }
+
+    private void LateUpdate()
+    {
+        UpdateStrike();
+        if (isAI || !firstPersonTweenAnimator || !playerCamera || !photonView.IsMine) return;
+        bool preparing = strikeQueued || animator.GetBool(HashHitReady);
+        if (preparing && !swinging)
+        {
+            tree = TreeStatus.Instance ? TreeStatus.Instance.DamageVisual : null;
+            hasContact = tree && tree.TryContact(transform.position, out contact);
+        }
+        Vector3 bladeTarget = embedded && swinging && tree ? tree.Trunk.TransformPoint(embeddedLocal) : contact;
+        firstPersonTweenAnimator.UpdateAxe(playerCamera, preparing,
+            swinging ? strikeProgress : -1f, hasContact ? bladeTarget : (Vector3?)null);
+    }
+
+    private void UpdateStrike()
+    {
+        if (!swinging || !animator) return;
+        var state = animator.GetCurrentAnimatorStateInfo(0);
+        if (state.shortNameHash != StrikeState && animator.IsInTransition(0))
+            state = animator.GetNextAnimatorStateInfo(0);
+        if (state.shortNameHash != StrikeState || strikeQueued)
+        {
+            swinging = false;
+            return;
+        }
+
+        float time = state.normalizedTime;
+        strikeProgress = time / ImpactTime;
+        float playback = GetStrikeSpeed(strikeProgress);
+        animator.SetFloat(StrikeSpeed, playback);
+        if (playback == 0) strikeProgress = 1;
+        if (!swingSoundPlayed && strikeProgress < 1 && loadTime >= 0.18f)
+        {
+            swingSoundPlayed = true;
+            // The whoosh peaks 153 ms into the clip. Let it crest just before impact.
+            if (!isAI && photonView.IsMine && AudioManager.Instance)
+                AudioManager.Instance.PlaySfx3D("Whoosh", transform.position + Vector3.up * 1.4f,
+                    startSeconds: 0.09f, volumeScale: 0.38f);
+        }
+        if (!impacted)
+            hasContact = tree && tree.TryContact(transform.position, out contact);
+
+        bool struck = !impacted && time >= ImpactTime;
+        if (struck)
+        {
+            impacted = true;
+            if (!IsImpactCurrent(queuedTurnIndex, queuedNonce)) return;
+            if (hasContact && tree)
+            {
+                tree.Cut(contact);
+                // Anchor behind the new cut face, in the moving trunk's coordinate system.
+                if (tree.TryContact(transform.position, out Vector3 notch))
+                {
+                    Vector3 inward = Vector3.ProjectOnPlane(tree.Trunk.position - notch, Vector3.up).normalized;
+                    embeddedLocal = tree.Trunk.InverseTransformPoint(notch + inward * 0.045f);
+                    embedded = true;
+                }
+            }
+        }
+
+        if (hasContact && axeTransform && animator.isHuman)
+        {
+            Vector3 target = embedded && tree ? tree.Trunk.TransformPoint(embeddedLocal) : contact;
+            float weight = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.12f, ImpactTime, time))
+                         * Mathf.SmoothStep(1, 0, Mathf.InverseLerp(0.33f, 0.43f, time));
+            var spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            if (spine && weight > 0)
+            {
+                Vector3 blade = axeTransform.TransformPoint(BladeInPivot);
+                float yaw = Vector3.SignedAngle(Vector3.ProjectOnPlane(blade - spine.position, Vector3.up),
+                    Vector3.ProjectOnPlane(target - spine.position, Vector3.up), Vector3.up);
+                spine.rotation = Quaternion.AngleAxis(Mathf.Clamp(yaw, -55, 55) * weight, Vector3.up) * spine.rotation;
+                Vector3 offset = target - axeTransform.TransformPoint(BladeInPivot);
+                var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+                hips.position += Vector3.ClampMagnitude(offset, 0.45f) * weight;
+            }
+        }
+
+        if (!struck) return;
         if (isAI)
         {
-            PlayAIImpactAsync(turnIndex, nonce).Forget();
+            PlayLocalTreeHitEffect();
+            PlayLocalHitSound();
+            aiController?.RequestAttackAtImpact();
         }
-        else
-        {
-            // 플레이어: 3인칭 타격 애니메이션의 도끼 타격 타이밍에 맞춰 소리 및 타격 이펙트 재생
-            PlayPlayerImpactAsync(turnIndex, nonce).Forget();
-        }
+        else FirstPersonAxeHit();
     }
-
-    private async UniTaskVoid PlayPlayerImpactAsync(int turnIndex, int nonce)
-    {
-        try
-        {
-            await UniTask.Delay(TimeSpan.FromSeconds(playerHitSoundDelay), cancellationToken: this.GetCancellationTokenOnDestroy());
-        }
-        catch (OperationCanceledException) { return; }
-
-        if (!IsImpactCurrent(turnIndex, nonce)) return;
-        FirstPersonAxeHit();
-    }
-
-    private async UniTaskVoid PlayAIImpactAsync(int turnIndex, int nonce)
-    {
-        try
-        {
-            // 지정된 시간만큼 대기 (애니메이션 휘두르는 시간에 맞춤)
-            await UniTask.Delay(TimeSpan.FromSeconds(aiHitSoundDelay), cancellationToken: this.GetCancellationTokenOnDestroy());
-        }
-        catch (OperationCanceledException) { return; }
-
-        if (!IsImpactCurrent(turnIndex, nonce)) return;
-        PlayLocalTreeHitEffect();
-        PlayLocalHitSound();
-
-        aiController?.RequestAttackAtImpact();
-    }
-
     private bool IsImpactCurrent(int turnIndex, int nonce)
     {
         if (!isActiveAndEnabled || !PhotonNetwork.InRoom ||
@@ -248,24 +338,10 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
     {
         PlayLocalTreeHitEffect();
 
-        Vector3 hitPos = axeTransform != null ? axeTransform.position :
-            (TreeStatus.Instance != null ? TreeStatus.Instance.transform.position : transform.position + transform.forward);
+        Vector3 hitPos = hasContact ? contact : axeTransform ? axeTransform.TransformPoint(BladeInPivot) : transform.position;
         Quaternion hitRot = Quaternion.LookRotation(-transform.forward);
-
-        // 타격 이펙트 및 대미지 요청 (로컬 플레이어)
         if (photonView.IsMine)
         {
-            if (playerCamera != null && Physics.Raycast(
-                playerCamera.transform.position,
-                playerCamera.transform.forward,
-                out RaycastHit treeHit,
-                6f,
-                LayerMask.GetMask("Tree")))
-            {
-                hitPos = treeHit.point + treeHit.normal * 0.1f;
-                hitRot = Quaternion.LookRotation(treeHit.normal);
-            }
-
             VFXManager.Instance.PlayPredefinedEffect(VFXManager.VFXIndex.Hit_Tree, hitPos, hitRot);
 
             DamageTextManager.instance?.CacheLocalHitPoint(hitPos);
@@ -273,13 +349,8 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
             playerController?.RequestAttackAtImpact();
         }
 
-        if (playerCamera != null)
-        {
-            Tween.ShakeLocalPosition(playerCamera.transform,
-                strength: new Vector3(shakeStrength, shakeStrength, 0f),
-                duration: shakeDuration,
-                frequency: shakeFrequency);
-        }
+        if (photonView.IsMine && firstPersonTweenAnimator)
+            firstPersonTweenAnimator.PlayImpact(shakeStrength, shakeDuration, shakeFrequency);
 
         // 플레이어인 경우에만 타격 소리 트리거
         if (!isAI && photonView.IsMine)
@@ -309,7 +380,9 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
     {
         if (TreeStatus.Instance != null && AudioManager.Instance != null)
         {
-            AudioManager.Instance.PlaySfx3D("hit_wood", TreeStatus.Instance.transform.position);
+            // chopping_wood.ogg has 191 ms of lead-in before its first transient.
+            AudioManager.Instance.PlaySfx3D("hit_wood", hasContact ? contact : TreeStatus.Instance.transform.position,
+                minDistance: 1.5f, startSeconds: 0.185f);
         }
     }
 
@@ -329,6 +402,22 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
     private void OnAnimatorIK(int layerIndex)
     {
         if (animator == null) return;
+
+        if (layerIndex == 0 && animator.isHuman)
+        {
+            bool aiming = strikeQueued || animator.GetBool(HashHitReady) || (swinging && strikeProgress < 2.15f);
+            if (aiming && swinging && hasContact)
+                gazePoint = contact;
+            else if (aiming)
+                aiming = TreeStatus.Instance && TreeStatus.Instance.DamageVisual &&
+                         TreeStatus.Instance.DamageVisual.TryContact(transform.position, out gazePoint);
+
+            // Settle the chest and head on the cut, then keep watching as the blade comes free.
+            gazeWeight = Mathf.MoveTowards(gazeWeight, aiming ? 1f : 0f, Time.deltaTime * 2.5f);
+            float chest = swinging ? 0.16f * Mathf.Clamp01(1 - strikeProgress * 2) : 0.16f;
+            animator.SetLookAtWeight(Mathf.SmoothStep(0, 1, gazeWeight), chest, 0.8f, 1f, 0.55f);
+            animator.SetLookAtPosition(gazePoint);
+        }
 
         if (enableIK && leftHandTarget != null && leftHandWeight > 0f)
         {

@@ -8,6 +8,7 @@ public class PlayerAxeSkinController : MonoBehaviourPunCallbacks
 
     [SerializeField] private AxeSkinCatalogSO axeSkinCatalog;
     [SerializeField] private Transform axeVisualRoot;
+    public Transform VisualRoot => axeVisualRoot;
 
     private GameObject currentAxeVisual;
     private string currentSkinId;

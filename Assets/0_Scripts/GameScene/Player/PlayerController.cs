@@ -179,6 +179,7 @@ public class PlayerController : MonoBehaviourPun, IPlayerAction, IAnimNotify
         }
 
         cam = _mainCamera.GetComponent<Camera>();
+        ResetCameraToForward();
         CameraSwitchManager.Instance.RegisterPlayerCamera(cam);
         DamageTextManager.instance.SetTargetCamera(cam);
 
@@ -467,11 +468,10 @@ public class PlayerController : MonoBehaviourPun, IPlayerAction, IAnimNotify
 
         SetInputLocked(false);
         ReadInput();
+        CameraRotation();
         GroundCheck();
         HandleMovement(Time.deltaTime);
         HandleGravity(Time.deltaTime);
-
-        animationController?.UpdateCamera(lookInput);
 
         //카메라 정면 방향으로 Ray 발사
         Ray ray = new Ray(cam.transform.position, cam.transform.forward);
@@ -899,6 +899,13 @@ public class PlayerController : MonoBehaviourPun, IPlayerAction, IAnimNotify
         directionFromTree.Normalize();
 
         targetPosition = treePosition + directionFromTree * properDistanceToTree;
+        // Keep the stance centered while the blade hits the right flank.
+        var visual = TreeStatus.Instance.DamageVisual;
+        if (visual && visual.TryContact(targetPosition, out Vector3 surface))
+        {
+            float radius = Vector3.Dot(surface - treePosition, directionFromTree);
+            targetPosition = treePosition + directionFromTree * (radius + 1.2f);
+        }
 
         float terrainHeight = targetTerrain.SampleHeight(targetPosition) + targetTerrain.transform.position.y;
         targetPosition.y = terrainHeight + terrainHeightOffset;
@@ -923,6 +930,7 @@ public class PlayerController : MonoBehaviourPun, IPlayerAction, IAnimNotify
         if (wasControllerEnabled) characterController.enabled = false;
 
         transform.SetPositionAndRotation(targetPosition, targetRotation);
+        ResetCameraToForward();
 
         if (wasControllerEnabled) characterController.enabled = true;
 
@@ -937,22 +945,6 @@ public class PlayerController : MonoBehaviourPun, IPlayerAction, IAnimNotify
         pivotTransform.localRotation = Quaternion.identity;
     }
 
-    //회전 관련 코드 실행
-    private void LateUpdate()
-    {
-        if (!photonView.IsMine)
-        {
-            return;
-        }
-        if (inputLocked)
-        {
-            lookInput = Vector2.zero; // 안전빵
-            return;
-        }
-
-
-        CameraRotation();
-    }
 
     //사용자의 입력은 KeyInteractManager의 이벤트를 통해 비동기로 처리되므로 폴링 루틴은 공백으로 둡니다.
     private void ReadInput()
