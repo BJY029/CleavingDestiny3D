@@ -196,6 +196,9 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
     private static readonly int StrikeState = Animator.StringToHash("Hit_3H");
     private static readonly int StrikeSpeed = Animator.StringToHash("StrikeSpeed");
     private const float WindupSpeed = 0.85f;
+    private const float LoadHold = 0.13f;
+    // 내려치는 구간이 약 0.16초가 되어 궤적이 눈에 읽히는 속도
+    private const float SwingSpeed = 1.6f;
     private float loadTime;
     private float impactHold;
     private bool swingSoundPlayed;
@@ -212,12 +215,12 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
         // Slow almost to rest at the end of the windup. Time the hold independently
         // of the frame that first crosses the threshold, including at low frame rates.
         if (progress < 0.59f) return WindupSpeed;
-        if (progress < 1f && loadTime < 0.18f)
+        if (progress < 1f && loadTime < LoadHold)
         {
             loadTime += Time.deltaTime;
             return 0.075f;
         }
-        if (progress < 1f) return 2.9f;
+        if (progress < 1f) return SwingSpeed;
         // Pause only this animation state. The tree, particles and camera keep moving.
         if (impactHold < 0.06f)
         {
@@ -260,13 +263,13 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
         float playback = GetStrikeSpeed(strikeProgress);
         animator.SetFloat(StrikeSpeed, playback);
         if (playback == 0) strikeProgress = 1;
-        if (!swingSoundPlayed && strikeProgress < 1 && loadTime >= 0.18f)
+        if (!swingSoundPlayed && strikeProgress < 1 && loadTime >= LoadHold)
         {
             swingSoundPlayed = true;
             // The whoosh peaks 153 ms into the clip. Let it crest just before impact.
             if (!isAI && photonView.IsMine && AudioManager.Instance)
                 AudioManager.Instance.PlaySfx3D("Whoosh", transform.position + Vector3.up * 1.4f,
-                    startSeconds: 0.09f, volumeScale: 0.38f);
+                    startSeconds: 0f, volumeScale: 0.38f);
         }
         if (!impacted)
             hasContact = tree && tree.TryContact(transform.position, out contact);

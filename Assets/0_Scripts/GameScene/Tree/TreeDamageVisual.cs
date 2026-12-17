@@ -22,6 +22,7 @@ public class TreeDamageVisual : MonoBehaviour
     private const float HalfHeight = 0.28f;
     private const float CutRadius = 0.61f;
     private const float MaxDepth = 0.66f;
+    private const float MaxEdge = 0.07f;
     private readonly List<int> cutVertices = new();
 
     private void Awake()
@@ -70,6 +71,8 @@ public class TreeDamageVisual : MonoBehaviour
 
         bool InsideBand(int index) => vertices[index].y > planes[0] && vertices[index].y < planes[^1];
 
+        bool InBand(int index) => vertices[index].y >= planes[0] && vertices[index].y <= planes[^1];
+
         int Insert(int a, int b, float t, float height)
         {
             Vector3 point = Vector3.Lerp(vertices[a], vertices[b], t);
@@ -102,19 +105,27 @@ public class TreeDamageVisual : MonoBehaviour
                     return;
                 }
             }
+            // Refine the band so the notch follows the blade instead of the coarse trunk triangles.
+            // The rule depends on the edge alone, so neighbours split it identically and no cracks open.
+            float longest = MaxEdge * MaxEdge;
+            int split = -1;
             for (int edge = 0; edge < 3; edge++)
             {
-                if (vertices[a].y == center && vertices[b].y == center)
-                {
-                    if ((vertices[a] - vertices[b]).sqrMagnitude > 0.0064f)
-                    {
-                        int mid = Insert(a, b, 0.5f, center);
-                        Split(a, mid, c);
-                        Split(mid, b, c);
-                        return;
-                    }
-                    rim.Add((a, b));
-                }
+                float length = InBand(a) && InBand(b) ? (vertices[a] - vertices[b]).sqrMagnitude : 0;
+                if (length > longest) (longest, split) = (length, edge);
+                (a, b, c) = (b, c, a);
+            }
+            if (split >= 0)
+            {
+                for (int i = 0; i < split; i++) (a, b, c) = (b, c, a);
+                int mid = Insert(a, b, 0.5f, (vertices[a].y + vertices[b].y) * 0.5f);
+                Split(a, mid, c);
+                Split(mid, b, c);
+                return;
+            }
+            for (int edge = 0; edge < 3; edge++)
+            {
+                if (vertices[a].y == center && vertices[b].y == center) rim.Add((a, b));
                 (a, b, c) = (b, c, a);
             }
             var indices = InsideBand(a) || InsideBand(b) || InsideBand(c) ? band : bark;
