@@ -1,9 +1,8 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 public class EmoteWheelCanvasController : MonoBehaviour
 {
-    public const int SlotCount = 5;
+    public const int SlotCount = EmoteLoadout.SlotCount;
 
     public static EmoteWheelCanvasController instance;
 
@@ -62,24 +61,24 @@ public class EmoteWheelCanvasController : MonoBehaviour
             views[i] = slot;
         }
 
-        SetLoadout(catalog.DefaultLoadout);
+        SaveManager.Initialize();
 
         if (pointer != null) pointer.SetAsLastSibling();
     }
 
-    //휠에 장착할 이모트를 교체한다. 부족한 칸은 빈 슬롯으로 남는다.
-    public void SetLoadout(IReadOnlyList<EmoteSO> emotes)
+    //상점에서 장착한 이모트를 불러온다. 보유가 확인되지 않은 이모트는 빈 슬롯으로 남는다.
+    private void RefreshLoadout()
     {
-        Close();
         for (int i = 0; i < SlotCount; i++)
-            equipped[i] = emotes != null && i < emotes.Count ? emotes[i] : null;
+            equipped[i] = PlayerProfile.GetEquippedEmote(catalog, i);
     }
 
     public bool TryOpen()
     {
         if (!isActiveAndEnabled || views == null) return false;
         ResetSelection();
-        //열 때마다 갱신해서 언어 변경을 반영한다.
+        //열 때마다 갱신해서 지갑 조회가 늦게 끝난 경우와 언어 변경을 반영한다.
+        RefreshLoadout();
         for (int i = 0; i < SlotCount; i++) views[i].Bind(equipped[i]);
         EmoteWheelBG.SetActive(true);
         return IsOpen;

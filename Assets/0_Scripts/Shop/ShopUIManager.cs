@@ -9,6 +9,8 @@ using PrimeTween;
 
 public class ShopUIManager : MonoBehaviour
 {
+    private enum ShopTab { Axe, Character, Emote }
+
     public static ShopUIManager Instance;
 
     // StatsPanelController의 탭/등장 연출과 동일한 값
@@ -22,10 +24,13 @@ public class ShopUIManager : MonoBehaviour
     [Header("Shop Button")]
     [SerializeField] private Button AxeShopButton;
     [SerializeField] private Button CharacterShopButton;
+    [SerializeField] private Button emoteShopButton;
     [SerializeField] private GameObject axeTabIndicator;
     [SerializeField] private GameObject characterTabIndicator;
+    [SerializeField] private GameObject emoteTabIndicator;
     [SerializeField] private TextMeshProUGUI axeTabLabel;
     [SerializeField] private TextMeshProUGUI characterTabLabel;
+    [SerializeField] private TextMeshProUGUI emoteTabLabel;
 
     [Header("Branch Info")]
     [SerializeField] private TextMeshProUGUI branchCountText;
@@ -37,6 +42,7 @@ public class ShopUIManager : MonoBehaviour
     [SerializeField] private GameObject BackGround;
     [SerializeField] private GameObject AxeShop;
     [SerializeField] private GameObject CharacterShop;
+    [SerializeField] private GameObject emoteShop;
     [SerializeField] private RectTransform panelRectTransform;
     [SerializeField] private CanvasGroup panelCanvasGroup;
 
@@ -82,12 +88,13 @@ public class ShopUIManager : MonoBehaviour
 
         Instance = this;
 
-        ShowTab(true);
+        ShowTab(ShopTab.Axe);
 
         exitButton.onClick.AddListener(ExitShopUI);
 
-        AxeShopButton.onClick.AddListener(ChangeShop_Character_Axe);
-        CharacterShopButton.onClick.AddListener(ChangeShop_Axe_Character);
+        AxeShopButton.onClick.AddListener(() => SelectTab(ShopTab.Axe));
+        CharacterShopButton.onClick.AddListener(() => SelectTab(ShopTab.Character));
+        emoteShopButton.onClick.AddListener(() => SelectTab(ShopTab.Emote));
     }
 
     private void OnDestroy()
@@ -146,25 +153,21 @@ public class ShopUIManager : MonoBehaviour
         KeyInteractManager.Instance?.RemoveMenuAction(ExitShopUI);
     }
 
-    public void ChangeShop_Axe_Character()
+    private void SelectTab(ShopTab tab)
     {
         AudioManager.Instance?.PlaySfx2D("ui_button");
-        ShowTab(false);
+        ShowTab(tab);
     }
 
-    public void ChangeShop_Character_Axe()
+    private void ShowTab(ShopTab tab)
     {
-        AudioManager.Instance?.PlaySfx2D("ui_button");
-        ShowTab(true);
-    }
+        AxeShop.SetActive(tab == ShopTab.Axe);
+        CharacterShop.SetActive(tab == ShopTab.Character);
+        emoteShop.SetActive(tab == ShopTab.Emote);
 
-    private void ShowTab(bool isAxe)
-    {
-        AxeShop.SetActive(isAxe);
-        CharacterShop.SetActive(!isAxe);
-
-        SetTabVisual(AxeShopButton, axeTabIndicator, axeTabLabel, isAxe);
-        SetTabVisual(CharacterShopButton, characterTabIndicator, characterTabLabel, !isAxe);
+        SetTabVisual(AxeShopButton, axeTabIndicator, axeTabLabel, tab == ShopTab.Axe);
+        SetTabVisual(CharacterShopButton, characterTabIndicator, characterTabLabel, tab == ShopTab.Character);
+        SetTabVisual(emoteShopButton, emoteTabIndicator, emoteTabLabel, tab == ShopTab.Emote);
     }
 
     private static void SetTabVisual(Button tab, GameObject indicator, TextMeshProUGUI label, bool active)

@@ -30,7 +30,7 @@ public class EmoteWheelSlot : MonoBehaviour
         if (label != null)
         {
             label.text = emote != null ? emote.DisplayName.ToString() : string.Empty;
-            label.rectTransform.anchoredPosition = new Vector2(0f, displayIcon == null ? 0f : -26f);
+            label.rectTransform.anchoredPosition = new Vector2(0f, displayIcon == null ? 0f : -38f);
         }
         if (icon != null)
         {
