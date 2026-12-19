@@ -18,6 +18,10 @@ public class EmoteSO : ScriptableObject
     [Tooltip("취소할 때까지 Main을 반복한다. Main 클립의 Loop Time도 켜야 한다.")]
     [SerializeField] private bool loop;
 
+    [Header("Preview")]
+    [Tooltip("상점 미리보기와 아이콘의 카메라 각도. X는 내려다보는 각도, Y는 좌우 각도.")]
+    [SerializeField] private Vector2 previewAngle = new(8f, 20f);
+
     public string EmoteId => emoteId;
     public LocalizedString DisplayName => displayName;
     public Sprite Icon => icon;
@@ -25,4 +29,5 @@ public class EmoteSO : ScriptableObject
     public AnimationClip Main => main;
     public AnimationClip Outro => outro;
     public bool Loop => loop;
+    public Vector2 PreviewAngle => previewAngle;
 }

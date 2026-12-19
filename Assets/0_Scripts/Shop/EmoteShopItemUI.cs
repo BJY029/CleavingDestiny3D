@@ -3,8 +3,9 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-// 이모트 목록의 한 칸. 클릭으로 선택하고, 보유한 이모트는 휠 슬롯으로 끌어다 놓을 수 있다.
-public class EmoteShopItemUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
+// 이모트 목록의 한 칸. 올려 두면 미리보기를 띄우고, 클릭으로 선택하며, 보유한 이모트는 휠 슬롯으로 끌어다 놓을 수 있다.
+public class EmoteShopItemUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler,
+    IPointerEnterHandler, IPointerExitHandler
 {
     private const float LockedIconAlpha = 0.4f;
 
@@ -54,6 +55,9 @@ public class EmoteShopItemUI : MonoBehaviour, IPointerClickHandler, IBeginDragHa
         if (!eventData.dragging && eventData.button == PointerEventData.InputButton.Left)
             shopController.HandleItemClicked(Emote);
     }
+
+    public void OnPointerEnter(PointerEventData eventData) => shopController.BeginHover(this);
+    public void OnPointerExit(PointerEventData eventData) => shopController.EndHover(this);
 
     public void OnBeginDrag(PointerEventData eventData) => shopController.BeginDrag(Emote, -1, eventData);
     public void OnDrag(PointerEventData eventData) => shopController.Drag(eventData);

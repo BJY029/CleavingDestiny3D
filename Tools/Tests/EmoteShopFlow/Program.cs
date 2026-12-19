@@ -28,6 +28,7 @@ public static class EmoteShopFlow
         public readonly EmoteSO[] Free = "abcdef".Select(c => Emote(c.ToString())).ToArray();
         public readonly EmoteSO Expensive = Emote("expensive"), Paid = Emote("paid");
         public readonly TextMeshProUGUI Status = new();
+        public readonly EmotePreviewPopup Preview = new();
         public readonly Button Buy = new(), Retry = new();
 
         private static EmoteSO Emote(string id) => new() { name = id, EmoteId = id, DisplayName = new() { value = id } };
@@ -54,6 +55,7 @@ public static class EmoteShopFlow
             Set(Shop, "contentRoot", new Transform());
             Set(Shop, "wheel", new EmoteShopWheelUI());
             Set(Shop, "dragIcon", new Image());
+            Set(Shop, "preview", Preview);
             Set(Shop, "selectedIcon", new Image());
             Set(Shop, "selectedName", new TextMeshProUGUI());
             Set(Shop, "selectedState", new TextMeshProUGUI());
@@ -85,6 +87,15 @@ public static class EmoteShopFlow
         Check(f.Shop.IsShopReady && !f.Shop.IsBusy && SaveManager.Saves == 0, "opening does not write an untouched loadout");
         Check(string.Join(",", Items.OrderBy(i => i.transform.sibling).Select(i => i.Emote.EmoteId)) == "a,b,c,d,e,f,paid,expensive",
             "owned emotes come first, then by price");
+
+        var lockedItem = Items.First(i => i.Emote == f.Paid);
+        f.Shop.BeginHover(lockedItem);
+        Check(f.Preview.shown == f.Paid, "unowned emote can be previewed");
+        f.Shop.BeginDrag(f.Free[0], 0, new PointerEventData());
+        bool hidden = f.Preview.shown == null;
+        f.Shop.BeginHover(lockedItem);
+        Check(hidden && f.Preview.shown == null, "dragging closes and blocks the preview");
+        f.Shop.Drop(new PointerEventData { insideWheel = true });
 
         f.Drag(f.Free[5], -1, 0);
         Check(f.Slots == "f,b,c,d,e" && SaveManager.Saves == 1, "dropping a new emote replaces the slot and saves");

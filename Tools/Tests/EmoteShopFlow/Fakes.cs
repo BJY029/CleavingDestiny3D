@@ -113,6 +113,7 @@ public class EmoteSO : UnityEngine.ScriptableObject
 }
 public class EmoteShopItemUI : UnityEngine.MonoBehaviour
 {
+    public EmoteShopItemUI() => transform = new UnityEngine.RectTransform();
     public EmoteSO Emote { get; private set; }
     public void Initialize(EmoteSO emote, EmoteShopController controller) { Emote = emote; EmoteShopFlow.Items.Add(this); }
     public void Refresh() { }
@@ -174,3 +175,10 @@ public class AudioManager
 }
 public enum MatchResultType { None, Win, Loss, Draw }
 public enum MatchResultReason { None, TreeDestroyed, VillageDestroyed, PlayerLeft, Draw }
+public class EmotePreviewPopup : UnityEngine.MonoBehaviour
+{
+    public EmoteSO shown;
+    public void Show(EmoteSO emote, UnityEngine.RectTransform item) => shown = emote;
+    public void Leave(EmoteSO emote) { if (shown == emote) shown = null; }
+    public void Hide() => shown = null;
+}

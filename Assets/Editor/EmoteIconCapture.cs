@@ -10,7 +10,7 @@ using UnityEngine.Playables;
 public static class EmoteIconCapture
 {
     private const string OutputFolder = "Assets/96_Sprites/UIs/Emotes";
-    private const string ModelPath = "Assets/3_Prefabs/LobbyDisplay/Characters/red_warrior.prefab";
+    private const string CharacterPath = "Assets/4_ScriptableObjects/ShopItems/CharacterSkins/Skins/BasicCharacter.asset";
     private const int Size = 256;
 
     [MenuItem("Tools/Emotes/Generate Missing Icons")]
@@ -24,11 +24,9 @@ public static class EmoteIconCapture
     }
 
     /// <param name="normalizedTime">Main 클립에서 촬영할 시점 (0~1)</param>
-    /// <param name="yaw">캐릭터를 바라보는 카메라의 좌우 각도</param>
-    /// <param name="pitch">내려다보는 각도. 눕는 동작은 크게 잡아야 형태가 보인다.</param>
-    public static string Capture(EmoteSO emote, float normalizedTime, float yaw = 20f, float pitch = 8f)
+    public static string Capture(EmoteSO emote, float normalizedTime)
     {
-        byte[] png = Render(emote.Main, normalizedTime, yaw, pitch);
+        byte[] png = Render(emote.Main, normalizedTime, emote.PreviewAngle);
         Directory.CreateDirectory(OutputFolder);
         string path = $"{OutputFolder}/{emote.name}.png";
         File.WriteAllBytes(path, png);
@@ -48,7 +46,8 @@ public static class EmoteIconCapture
         return path;
     }
 
-    private static byte[] Render(AnimationClip clip, float normalizedTime, float yaw, float pitch)
+    /// <summary>클립의 한 시점을 투명 배경 PNG로 촬영한다. modelPrefab을 생략하면 기본 캐릭터를 쓴다.</summary>
+    public static byte[] Render(AnimationClip clip, float normalizedTime, Vector2 angle, GameObject modelPrefab = null, int size = Size)
     {
         var scene = EditorSceneManager.NewPreviewScene();
         var graph = PlayableGraph.Create("EmoteIconCapture");
@@ -56,7 +55,8 @@ public static class EmoteIconCapture
         Texture2D image = null;
         try
         {
-            var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath), scene);
+            if (modelPrefab == null) modelPrefab = AssetDatabase.LoadAssetAtPath<CharacterSkinSO>(CharacterPath).LobbyPrefab;
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(modelPrefab, scene);
             var animator = model.GetComponentInChildren<Animator>();
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
@@ -77,13 +77,13 @@ public static class EmoteIconCapture
                 return vertices;
             }).ToArray();
 
-            var rotation = model.transform.rotation * Quaternion.Euler(pitch, 180f + yaw, 0f);
+            var rotation = model.transform.rotation * Quaternion.Euler(angle.x, 180f + angle.y, 0f);
             var inverse = Quaternion.Inverse(rotation);
             var view = new Bounds(inverse * points[0], Vector3.zero);
             foreach (Vector3 point in points) view.Encapsulate(inverse * point);
 
-            AddLight(scene, rotation * Quaternion.Euler(25f, 35f, 0f), 1.6f);
-            AddLight(scene, rotation * Quaternion.Euler(10f, -50f, 0f), 0.9f);
+            AddLight(scene, rotation * Quaternion.Euler(25f, 35f, 0f), 3.4f);
+            AddLight(scene, rotation * Quaternion.Euler(10f, -50f, 0f), 2f);
 
             var camera = EditorUtility.CreateGameObjectWithHideFlags("Camera", HideFlags.HideAndDontSave, typeof(Camera)).GetComponent<Camera>();
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(camera.gameObject, scene);
@@ -97,13 +97,13 @@ public static class EmoteIconCapture
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = Color.clear;
 
-            target = new RenderTexture(Size, Size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 8 };
+            target = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 8 };
             camera.targetTexture = target;
             camera.Render();
 
             RenderTexture.active = target;
-            image = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
-            image.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
+            image = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            image.ReadPixels(new Rect(0, 0, size, size), 0, 0);
             image.Apply();
             RenderTexture.active = null;
             camera.targetTexture = null;

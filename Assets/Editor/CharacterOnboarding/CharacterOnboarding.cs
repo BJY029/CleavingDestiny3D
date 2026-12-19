@@ -1,4 +1,4 @@
-// Deployed from unity-character-onboarding/scripts. Editor-only; no live UGS writes.
+// Used by .claude/skills/add-character. Editor-only; no live UGS writes.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,6 +16,9 @@ public static class CharacterOnboarding
     public const string Catalog = "Assets/4_ScriptableObjects/ShopItems/CharacterSkins/CharacterSkinCatalogSO.asset";
     private const string Production = "Assets/CharacterOnboarding";
     private const string Verification = "Assets/CharacterOnboardingVerification";
+    private const string LobbyFolder = "Assets/3_Prefabs/LobbyDisplay/Characters";
+    // Existing lobby characters share this animator and the same feet/center placement.
+    private const string LobbyReference = LobbyFolder + "/character_basic.prefab";
 
     [Serializable]
     public class Report
@@ -28,7 +31,7 @@ public static class CharacterOnboarding
         public List<string> previews = new List<string>();
     }
 
-    public static string Build(string fbxPath, string displayName, int price, string skinId = null, bool verificationOnly = false)
+    public static string Build(string fbxPath, string displayName, int price, string skinId = null, bool verificationOnly = false, string iconPng = null)
     {
         if (AnimationMode.InAnimationMode()) throw new InvalidOperationException("Exit animation preview mode before onboarding.");
         if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Exit play mode before onboarding.");
@@ -36,6 +39,8 @@ public static class CharacterOnboarding
         if (!File.Exists(source) || !string.Equals(Path.GetExtension(source), ".fbx", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("An existing FBX file is required.");
         if (string.IsNullOrWhiteSpace(displayName) || price < 0) throw new ArgumentException("Name and nonnegative integer coin price required.");
+        if (iconPng != null && (!File.Exists(iconPng) || !string.Equals(Path.GetExtension(iconPng), ".png", StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException("The icon must be an existing PNG file.");
         string id = skinId ?? Regex.Replace(displayName.ToLowerInvariant(), "[^a-z0-9]+", "_").Trim('_');
         if (!Regex.IsMatch(id, "^[a-z][a-z0-9_]{0,63}$")) throw new ArgumentException("Supply a stable ASCII skinId for this name (lowercase letters, digits, underscores; starts with a letter).");
         string folder = (verificationOnly ? Verification : Production) + "/" + id;
@@ -60,7 +65,7 @@ public static class CharacterOnboarding
         }
         else
         {
-            if (catalog.TryGetSkin(id, out _) || AssetDatabase.LoadAssetAtPath<GameObject>(prefab) != null)
+            if (catalog.TryGetSkin(id, out _) || AssetDatabase.LoadAssetAtPath<GameObject>(prefab) != null || File.Exists(LobbyPath(id, verificationOnly)))
                 throw new InvalidOperationException("Skin ID or prefab already exists.");
             Directory.CreateDirectory(folder);
             report = new Report { id = id, displayName = displayName, price = price, sourceHash = hash, folder = folder,
@@ -101,10 +106,17 @@ public static class CharacterOnboarding
             BuildPrefab(report, model);
             ValidatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(prefab));
             report.checks.Add("Player, Photon, animation, socket, effect and body references valid");
+            BuildLobbyPrefab(report, model);
+            ValidateLobbyPrefab(report);
+            report.checks.Add("Lobby display prefab valid and aligned with the default character");
             RenderPreviews(report);
+            // Supplied artwork wins; an existing icon is never replaced by a render.
+            if (iconPng != null) File.Copy(iconPng, report.iconPath, true);
+            else if (!File.Exists(report.iconPath)) File.WriteAllBytes(report.iconPath, EmoteIconCapture.Render(IdleClip(report), 0f, Vector2.zero, LobbyPrefab(report), 512));
             AssetDatabase.ImportAsset(report.iconPath, ImportAssetOptions.ForceSynchronousImport);
             var iconImporter = (TextureImporter)AssetImporter.GetAtPath(report.iconPath);
             iconImporter.textureType = TextureImporterType.Sprite;
+            iconImporter.spriteImportMode = SpriteImportMode.Single;
             iconImporter.alphaIsTransparency = true;
             iconImporter.SaveAndReimport();
             var skin = AssetDatabase.LoadAssetAtPath<CharacterSkinSO>(report.skinPath);
@@ -112,6 +124,7 @@ public static class CharacterOnboarding
             Set(skin, "skinId", id); Set(skin, "displayName", displayName); Set(skin, "price", price);
             Set(skin, "icon", AssetDatabase.LoadAssetAtPath<Sprite>(report.iconPath));
             Set(skin, "characterPrefab", AssetDatabase.LoadAssetAtPath<GameObject>(prefab));
+            Set(skin, "lobbyPrefab", LobbyPrefab(report));
             string photonPath = "Player/Characters/" + id;
             Set(skin, "photonPrefabPath", photonPath);
             string resolved;
@@ -131,8 +144,7 @@ public static class CharacterOnboarding
         var r = LoadOwnedReport(reportPath); r.validated = false; r.error = null; r.previews.Clear(); Save(r);
         try
         {
-            ValidatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(r.prefabPath)); RenderPreviews(r);
-            AssetDatabase.ImportAsset(r.iconPath, ImportAssetOptions.ForceSynchronousImport);
+            ValidatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(r.prefabPath)); ValidateLobbyPrefab(r); RenderPreviews(r);
             r.previewHash = AssetDatabase.GetAssetDependencyHash(r.prefabPath).ToString(); r.validated = true; Save(r);
             return JsonUtility.ToJson(r, true);
         }
@@ -150,6 +162,8 @@ public static class CharacterOnboarding
         string path;
         if (skin == null || skin.SkinId != r.id || skin.Price != r.price || !CharacterSpawnResolver.TryGetPrefabPath(skin, out path))
             throw new InvalidOperationException("Candidate changed after validation.");
+        ValidateLobbyPrefab(r);
+        if (skin.LobbyPrefab != LobbyPrefab(r)) throw new InvalidOperationException("Skin does not reference its lobby prefab.");
         var catalog = AssetDatabase.LoadAssetAtPath<CharacterSkinCatalogSO>(Catalog);
         CharacterSkinSO existing;
         if (catalog.TryGetSkin(r.id, out existing))
@@ -403,6 +417,78 @@ public static class CharacterOnboarding
         }
         finally { if (model != null) Object.DestroyImmediate(model); PrefabUtility.UnloadPrefabContents(player); }
     }
+    private static string LobbyPath(string id, bool verificationOnly) { return (verificationOnly ? Verification + "/" + id + "/Lobby_" : LobbyFolder + "/") + id + ".prefab"; }
+    private static GameObject LobbyPrefab(Report r) { return AssetDatabase.LoadAssetAtPath<GameObject>(LobbyPath(r.id, r.verificationOnly)); }
+    private static AnimationClip IdleClip(Report r)
+    {
+        var clip = AssetDatabase.LoadAssetAtPath<GameObject>(r.prefabPath).GetComponent<Animator>().runtimeAnimatorController.animationClips.FirstOrDefault(c => c.name.Contains("2Loop"));
+        if (clip == null) throw new InvalidOperationException("Idle clip not found in the player controller.");
+        return clip;
+    }
+    // Visual-only prefab shown in the lobby and usable by the emote preview. It must not contain gameplay or network components.
+    private static void BuildLobbyPrefab(Report report, GameObject modelAsset)
+    {
+        var reference = AssetDatabase.LoadAssetAtPath<GameObject>(LobbyReference);
+        if (reference == null) throw new InvalidOperationException("Reference lobby prefab is missing.");
+        var scene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+        try
+        {
+            var root = new GameObject(report.id);
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, scene);
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(modelAsset, root.transform);
+            var animator = model.GetComponent<Animator>();
+            animator.runtimeAnimatorController = reference.GetComponentInChildren<Animator>(true).runtimeAnimatorController;
+            animator.applyRootMotion = false;
+            model.transform.localPosition += LobbyOffset(root, reference, scene);
+            PrefabUtility.SaveAsPrefabAsset(root, LobbyPath(report.id, report.verificationOnly));
+        }
+        finally { UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene); }
+    }
+    // Distance from a lobby visual to the reference placement: same floor height and horizontal center.
+    private static Vector3 LobbyOffset(GameObject visual, GameObject reference, UnityEngine.SceneManagement.Scene scene)
+    {
+        var target = (GameObject)PrefabUtility.InstantiatePrefab(reference, scene);
+        Bounds to = BoundsOf(target.GetComponentsInChildren<Renderer>(true)), from = BoundsOf(visual.GetComponentsInChildren<Renderer>(true));
+        Object.DestroyImmediate(target);
+        return new Vector3(to.center.x - from.center.x, to.min.y - from.min.y, to.center.z - from.center.z);
+    }
+    private static void ValidateLobbyPrefab(Report r)
+    {
+        var p = LobbyPrefab(r);
+        var a = p == null ? null : p.GetComponentInChildren<Animator>(true);
+        if (a == null || a.avatar == null || !a.avatar.isValid || !a.avatar.isHuman || a.runtimeAnimatorController == null) throw new InvalidOperationException("Lobby prefab is missing or has no humanoid idle animator.");
+        if (p.GetComponentsInChildren<Component>(true).Any(c => c == null || c is MonoBehaviour || c is Collider || c is Rigidbody || c is Camera)) throw new InvalidOperationException("Lobby prefab must be visual only.");
+        var scene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+        try
+        {
+            var visual = (GameObject)PrefabUtility.InstantiatePrefab(p, scene);
+            if (LobbyOffset(visual, AssetDatabase.LoadAssetAtPath<GameObject>(LobbyReference), scene).magnitude > 0.1f) throw new InvalidOperationException("Lobby prefab is not aligned with the default character.");
+        }
+        finally { UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene); }
+    }
+    // One cell per catalog emote, in catalog order, using the same camera as the emote shop.
+    private static string RenderEmoteSheet(Report r)
+    {
+        const int size = 256;
+        var anim = AssetDatabase.LoadAssetAtPath<GameObject>(r.prefabPath).GetComponent<PlayerAnimationController>();
+        var emotes = ((EmoteCatalogSO)new SerializedObject(anim).FindProperty("emoteCatalog").objectReferenceValue).Emotes;
+        int columns = Mathf.Min(6, emotes.Count), rows = (emotes.Count + columns - 1) / columns;
+        var sheet = new Texture2D(size * columns, size * rows, TextureFormat.RGB24, false); var cell = new Texture2D(2, 2);
+        try
+        {
+            sheet.SetPixels(Enumerable.Repeat(new Color(0.07f, 0.11f, 0.19f), sheet.width * sheet.height).ToArray());
+            for (int i = 0; i < emotes.Count; i++)
+            {
+                cell.LoadImage(EmoteIconCapture.Render(emotes[i].Main, 0.5f, emotes[i].PreviewAngle, LobbyPrefab(r), size));
+                var pixels = cell.GetPixels().Select(c => Color.Lerp(new Color(0.07f, 0.11f, 0.19f), c, c.a)).ToArray();
+                sheet.SetPixels(size * (i % columns), size * (rows - 1 - i / columns), size, size, pixels);
+            }
+            string path = r.folder + "/Preview_emotes.png";
+            File.WriteAllBytes(path, sheet.EncodeToPNG());
+            return path;
+        }
+        finally { Object.DestroyImmediate(sheet); Object.DestroyImmediate(cell); }
+    }
     private static GameObject[] BodyRoots(GameObject p)
     {
         var array = new SerializedObject(p.GetComponent<PlayerController>()).FindProperty("characterModelObjects");
@@ -461,8 +547,7 @@ public static class CharacterOnboarding
     }
     private static void RenderPreviews(Report r)
     {
-        var defaultClips = AssetDatabase.LoadAssetAtPath<GameObject>(r.prefabPath).GetComponent<Animator>().runtimeAnimatorController.animationClips;
-        Render(r, defaultClips.FirstOrDefault(c => c.name.Contains("2Loop")), r.iconPath);
+        Render(r, IdleClip(r), r.folder + "/Preview_idle.png"); r.previews.Add(r.folder + "/Preview_idle.png");
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(r.prefabPath);
         var clips = prefab.GetComponent<Animator>().runtimeAnimatorController.animationClips.Distinct().ToArray();
         foreach (var group in new[] { new[] { "walk", "_wc", "run" }, new[] { "hit", "strike", "chop", "_3h" } })
@@ -472,7 +557,8 @@ public static class CharacterOnboarding
             string path = r.folder + "/Preview_" + group[0] + ".png";
             Render(r, clip, path); r.previews.Add(path);
         }
-        if (r.previews.Count < 2) throw new InvalidOperationException("Movement and hit previews are required. Resolve clip selection before registration.");
+        r.previews.Add(RenderEmoteSheet(r));
+        if (r.previews.Count < 4) throw new InvalidOperationException("Idle, movement, hit and emote previews are required. Resolve clip selection before registration.");
     }
     private static void Render(Report r, AnimationClip clip, string path)
     {

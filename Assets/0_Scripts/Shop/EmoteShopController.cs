@@ -22,6 +22,9 @@ public class EmoteShopController : MonoBehaviour
     [SerializeField] private EmoteShopWheelUI wheel;
     [SerializeField] private Image dragIcon;
 
+    [Header("Preview")]
+    [SerializeField] private EmotePreviewPopup preview;
+
     [Header("Selection")]
     [SerializeField] private Image selectedIcon;
     [SerializeField] private TextMeshProUGUI selectedName;
@@ -73,6 +76,7 @@ public class EmoteShopController : MonoBehaviour
         activation++;
         IsShopReady = false;
         EndDrag();
+        preview.Hide();
 
         if (ugs != null) ugs.WalletChanged -= HandleWalletChanged;
         PlayerProfile.OnEmoteLoadoutChanged -= RefreshAll;
@@ -249,6 +253,16 @@ public class EmoteShopController : MonoBehaviour
     }
     #endregion
 
+    #region Preview
+    // 구매 여부와 관계없이 보여 준다. 드래그 중에는 휠을 가리지 않도록 띄우지 않는다.
+    public void BeginHover(EmoteShopItemUI item)
+    {
+        if (dragged == null) preview.Show(item.Emote, (RectTransform)item.transform);
+    }
+
+    public void EndHover(EmoteShopItemUI item) => preview.Leave(item.Emote);
+    #endregion
+
     #region Equip
     public void HandleItemClicked(EmoteSO emote)
     {
@@ -292,6 +306,7 @@ public class EmoteShopController : MonoBehaviour
     // sourceSlot은 휠에서 끌기 시작한 슬롯이며 목록에서 시작했다면 -1이다.
     public bool BeginDrag(EmoteSO emote, int sourceSlot, PointerEventData eventData)
     {
+        preview.Hide();
         if (dragged != null || IsBusy || emote == null || eventData.button != PointerEventData.InputButton.Left) return false;
 
         Select(emote);
