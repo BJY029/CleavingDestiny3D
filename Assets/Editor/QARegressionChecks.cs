@@ -85,5 +85,107 @@ public static class QARegressionChecks
         }
         return passed;
     }
+
+    /// <summary>Plays every catalog emote through the real player prefabs and the shared animator template.</summary>
+    public static List<string> Emotes()
+    {
+        if (EditorApplication.isPlaying) throw new InvalidOperationException("Run outside Play Mode.");
+        var passed = new List<string>();
+        var scene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+        var players = new List<PlayerAnimationController>();
+        try
+        {
+            foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Resources/Player" }))
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));
+                if (!prefab.TryGetComponent<PlayerController>(out _)) continue;
+                var catalog = Get<EmoteCatalogSO>(prefab.GetComponent<PlayerAnimationController>(), "emoteCatalog");
+                Check(catalog != null && catalog.CollectErrors().Count == 0, prefab.name + " has a valid emote catalog", passed);
+                var first = SpawnEmotePlayer(prefab, scene, players);
+                foreach (EmoteSO emote in catalog.Emotes)
+                {
+                    string expected = "Disarm" + (emote.Intro != null ? ">Intro" : "") + ">Main"
+                        + (emote.Loop ? "" : (emote.Outro != null ? ">Outro" : "") + ">Equip>Idle");
+                    string actual = PlayEmote(first, emote);
+                    Check(actual == expected, $"{prefab.name} {emote.EmoteId}: {actual}", passed);
+                }
+                Check(!first.TryPlayEmote("missing_emote"), prefab.name + " rejects an unknown emote", passed);
+            }
+
+            EmoteCatalogSO shared = Get<EmoteCatalogSO>(players[0], "emoteCatalog");
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/Player/Player1.prefab");
+            var a = SpawnEmotePlayer(model, scene, players);
+            var b = SpawnEmotePlayer(model, scene, players);
+            Call(a, "ApplyEmote", shared.Emotes[0]);
+            Call(b, "ApplyEmote", shared.Emotes[1]);
+            Check(MainClip(a) == shared.Emotes[0].Main && MainClip(b) == shared.Emotes[1].Main,
+                "two players with the same model keep separate emote clips", passed);
+        }
+        finally
+        {
+            foreach (var player in players)
+            {
+                var controller = Get<AnimatorOverrideController>(player, "emoteOverride");
+                if (controller != null) UnityEngine.Object.DestroyImmediate(controller);
+            }
+            UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
+        }
+        return passed;
+    }
+
+    private static object Call(object target, string name, params object[] args) =>
+        target.GetType().GetMethod(name, Fields).Invoke(target, args);
+
+    private static AnimationClip MainClip(PlayerAnimationController player) =>
+        Get<AnimatorOverrideController>(player, "emoteOverride")[PlayerAnimationController.MainSlotName];
+
+    private static PlayerAnimationController SpawnEmotePlayer(GameObject prefab, UnityEngine.SceneManagement.Scene scene, List<PlayerAnimationController> players)
+    {
+        var player = UnityEngine.Object.Instantiate(prefab).GetComponent<PlayerAnimationController>();
+        players.Add(player);
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(player.gameObject, scene);
+        Call(player, "InitializeEmote");
+        var animator = Get<Animator>(player, "animator");
+        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        animator.Update(0f);
+        return player;
+    }
+
+    // Returns the visited states. Looping emotes are cancelled after Main has repeated.
+    private static string PlayEmote(PlayerAnimationController player, EmoteSO emote)
+    {
+        const float step = 1f / 30f;
+        var animator = Get<Animator>(player, "animator");
+        if (!player.TryPlayEmote(emote.EmoteId)) return "rejected";
+
+        var visited = new List<string>();
+        float limit = 10f + emote.Main.length * 2f + (emote.Intro != null ? emote.Intro.length : 0f) + (emote.Outro != null ? emote.Outro.length : 0f);
+        for (float time = 0f; time < limit; time += step)
+        {
+            animator.Update(step);
+            Call(player, "OnAnimatorMove");
+            Call(player, "LateUpdate");
+            var state = animator.GetCurrentAnimatorStateInfo(0);
+            foreach (string name in new[] { "Disarm", "Intro", "Main", "Outro", "Equip", "Idle" })
+            {
+                if (!state.IsName(name == "Idle" ? "Base Layer.Idle" : "Base Layer.Emote." + name)) continue;
+                if (visited.Count == 0 ? name != "Idle" : visited[^1] != name) visited.Add(name);
+            }
+            if (visited.Count > 0 && visited[^1] == "Idle" && !animator.IsInTransition(0)) break;
+        }
+
+        var axe = Get<Transform>(player, "axeTransform");
+        bool stowed = axe.parent == Get<Transform>(player, "axeStowParent");
+        if (stowed != emote.Loop) visited.Add(stowed ? "axe left on back" : "axe not stowed");
+        if (emote.Loop)
+        {
+            player.CancelEmote();
+            animator.Update(step);
+            Call(player, "OnAnimatorMove");
+            if (!animator.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Idle") || axe.parent != Get<Transform>(player, "axeGripParent"))
+                visited.Add("cancel failed");
+        }
+        return string.Join(">", visited);
+    }
 }
 #endif

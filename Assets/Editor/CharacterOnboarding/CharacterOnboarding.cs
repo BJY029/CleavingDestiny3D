@@ -447,7 +447,7 @@ public static class CharacterOnboarding
         }
         foreach (var field in new[] { "groundCheck", "pivotTransform", "_mainCamera", "firstPersonObjects" })
             if (new SerializedObject(p.GetComponent<PlayerController>()).FindProperty(field).objectReferenceValue == null) throw new InvalidOperationException("Missing player reference " + field);
-        foreach (var field in new[] { "animator", "firstPersonTweenAnimator", "playerCamera", "itemMeshRenderer" })
+        foreach (var field in new[] { "animator", "firstPersonTweenAnimator", "playerCamera", "itemMeshRenderer", "emoteCatalog" })
             if (new SerializedObject(anim).FindProperty(field).objectReferenceValue == null) throw new InvalidOperationException("Missing animation reference " + field);
         if (!Ref(anim, "axeTransform").IsChildOf(a.GetBoneTransform(HumanBodyBones.RightHand))) throw new InvalidOperationException("Axe is not attached to the new right hand.");
         var body = BodyRoots(p);
@@ -455,6 +455,8 @@ public static class CharacterOnboarding
             if (r.sharedMesh == null || r.rootBone == null || r.bones.Length == 0 || r.bones.Any(b => b == null || !b.IsChildOf(p.transform))) throw new InvalidOperationException("Broken skinned mesh bones.");
         if (a.runtimeAnimatorController.animationClips.Length == 0) throw new InvalidOperationException("No gameplay animation clips.");
         foreach (string key in new[] { "Speed_X", "Speed_Z", "HitReady", "Hit" }) if (!a.parameters.Any(parameter => parameter.name == key)) throw new InvalidOperationException("Missing animation parameter " + key);
+        var emoteErrors = ((EmoteCatalogSO)new SerializedObject(anim).FindProperty("emoteCatalog").objectReferenceValue).CollectErrors();
+        if (emoteErrors.Count > 0) throw new InvalidOperationException("Emote catalog: " + string.Join(" / ", emoteErrors));
         foreach (var field in new[] { "head", "body", "foot", "rightHand", "leftHand", "axe" }) if (Ref(fx, field) == null) throw new InvalidOperationException("Missing effect anchor " + field);
     }
     private static void RenderPreviews(Report r)

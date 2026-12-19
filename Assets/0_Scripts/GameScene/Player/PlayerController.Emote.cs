@@ -21,7 +21,7 @@ public partial class PlayerController
     private CursorLockMode previousEmoteCursorLock;
     private bool previousEmoteCursorVisible;
 
-    public bool TryStartEmote(int emoteId)
+    public bool TryStartEmote(string emoteId)
     {
         return emoteState == LocalEmoteState.None && QueueEmote(emoteId);
     }
@@ -35,7 +35,7 @@ public partial class PlayerController
             && KeyInteractManager.Instance != null && animationController != null;
     }
 
-    private bool QueueEmote(int emoteId)
+    private bool QueueEmote(string emoteId)
     {
         if (!CanUseEmote() || !animationController.TryPlayEmote(emoteId)) return false;
 
@@ -85,8 +85,8 @@ public partial class PlayerController
             //이모트 키(기본 B, 옵션에서 변경 가능)가 이번 프레임에 눌린 경우, 이모트 휠 활성화를 시도한다.
             if (emoteAction?.WasPressedThisFrame() == true) return TryOpenEmoteWheel();
             if (keyboard == null) return false;
-            //f8키가 눌린 경우 0번 이모트 시작(임시)
-            return keyboard.f8Key.wasPressedThisFrame && TryStartEmote(0);
+            //f8키가 눌린 경우 경례 이모트 시작(임시)
+            return keyboard.f8Key.wasPressedThisFrame && TryStartEmote("emote_salute");
         }
 
         var cameraManager = CameraSwitchManager.Instance;
@@ -173,7 +173,7 @@ public partial class PlayerController
     private void ResolveEmoteWheel(bool confirm)
     {
         //떼진 시점에서 이모트 휠 가상 마우스 포인터가 가리키고 있는 이모트에 대해서 재생 시도
-        if (confirm && emoteWheel.SelectedEmoteId >= 0 && QueueEmote(emoteWheel.SelectedEmoteId)) return;
+        if (confirm && emoteWheel.SelectedEmoteId != null && QueueEmote(emoteWheel.SelectedEmoteId)) return;
         FinishEmote(cancelAnimation: false, restorePlayerCamera: false);
     }
 

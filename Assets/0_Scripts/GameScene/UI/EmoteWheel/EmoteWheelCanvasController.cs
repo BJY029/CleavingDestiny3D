@@ -1,15 +1,9 @@
-using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class EmoteWheelCanvasController : MonoBehaviour
 {
-    [Serializable]
-    private class Slot
-    {
-        public int emoteId = -1;
-        public string label;
-        public Sprite icon;
-    }
+    public const int SlotCount = 5;
 
     public static EmoteWheelCanvasController instance;
 
@@ -17,17 +11,18 @@ public class EmoteWheelCanvasController : MonoBehaviour
     [SerializeField] private RectTransform EmoteWheelMR;
     [SerializeField] private EmoteWheelSlot SlotPrefab;
     [SerializeField] private RectTransform pointer;
-    [SerializeField] private Slot[] slots;
+    [SerializeField] private EmoteCatalogSO catalog;
     [SerializeField, Min(1f)] private float slotRadius = 225f;
     [SerializeField, Min(0f)] private float deadZone = 36f; //이모트 선택으로 간주하는 범위
 
+    private readonly EmoteSO[] equipped = new EmoteSO[SlotCount];
     private EmoteWheelSlot[] views;
     private Canvas canvas;
     private Vector2 pointerPosition;
     private int selectedIndex = -1;
 
     public bool IsOpen => isActiveAndEnabled && EmoteWheelBG != null && EmoteWheelBG.activeInHierarchy;
-    public int SelectedEmoteId => selectedIndex >= 0 ? slots[selectedIndex].emoteId : -1;
+    public string SelectedEmoteId => selectedIndex >= 0 ? equipped[selectedIndex].EmoteId : null;
 
     private void Awake()
     {
@@ -43,19 +38,18 @@ public class EmoteWheelCanvasController : MonoBehaviour
         //인스턴스 초기화 하고 닫기
 
 
-        if (EmoteWheelBG == null || EmoteWheelMR == null || SlotPrefab == null || slots == null || slots.Length == 0)
+        if (EmoteWheelBG == null || EmoteWheelMR == null || SlotPrefab == null || catalog == null)
         {
-            Debug.LogError("The emote wheel is missing its panel, ring, slot prefab, or slots.", this);
+            Debug.LogError("The emote wheel is missing its panel, ring, slot prefab, or catalog.", this);
             return;
         }
 
         //각 슬롯을 저장할 배열 초기화
-        views = new EmoteWheelSlot[slots.Length];
-        //슬롯 길이만큼
-        for (int i = 0; i < slots.Length; i++)
+        views = new EmoteWheelSlot[SlotCount];
+        for (int i = 0; i < SlotCount; i++)
         {
             //각 슬롯의 위치 계산을 위해 각도 계산
-            float angle = 360f * i / slots.Length;
+            float angle = 360f * i / SlotCount;
             float radians = angle * Mathf.Deg2Rad;
             //슬롯 생성
             var slot = Instantiate(SlotPrefab, EmoteWheelMR, false);
@@ -64,19 +58,29 @@ public class EmoteWheelCanvasController : MonoBehaviour
             rect.anchoredPosition = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians)) * slotRadius;
             rect.localRotation = Quaternion.Euler(0f, 0f, -angle);
 
-            //슬롯 데이터 초기화 및 배열에 추가
-            var data = slots[i];
-            slot.Bind(data?.label, data?.icon, data != null && data.emoteId >= 0, angle);
+            slot.Initialize(angle);
             views[i] = slot;
         }
 
+        SetLoadout(catalog.DefaultLoadout);
+
         if (pointer != null) pointer.SetAsLastSibling();
+    }
+
+    //휠에 장착할 이모트를 교체한다. 부족한 칸은 빈 슬롯으로 남는다.
+    public void SetLoadout(IReadOnlyList<EmoteSO> emotes)
+    {
+        Close();
+        for (int i = 0; i < SlotCount; i++)
+            equipped[i] = emotes != null && i < emotes.Count ? emotes[i] : null;
     }
 
     public bool TryOpen()
     {
         if (!isActiveAndEnabled || views == null) return false;
         ResetSelection();
+        //열 때마다 갱신해서 언어 변경을 반영한다.
+        for (int i = 0; i < SlotCount; i++) views[i].Bind(equipped[i]);
         EmoteWheelBG.SetActive(true);
         return IsOpen;
     }
@@ -98,7 +102,7 @@ public class EmoteWheelCanvasController : MonoBehaviour
             float width = 360f / views.Length;
             float angle = Mathf.Atan2(pointerPosition.x, pointerPosition.y) * Mathf.Rad2Deg;
             int sector = Mathf.FloorToInt(Mathf.Repeat(angle + width * 0.5f, 360f) / width) % views.Length;
-            if (slots[sector] != null && slots[sector].emoteId >= 0) index = sector;
+            if (equipped[sector] != null) index = sector;
         }
 
         SetSelection(index);
