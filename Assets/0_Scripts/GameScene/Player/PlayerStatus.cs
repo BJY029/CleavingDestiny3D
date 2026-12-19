@@ -369,14 +369,16 @@ public class PlayerStatus : MonoBehaviourPunCallbacks
 		BattleLogController.AddVillageAttackLog(adjustedDamage, blockedDamage, hpBefore - currentVillageHP);
 
 		Debug.Log($"Final Village HP : {currentVillageHP}");
-		// 프로퍼티 업데이트
-		PhotonPropertyHelper.SetPlayerProp(PhotonNetwork.LocalPlayer.ActorNumber, PlayerPropKeys.VillageHP, currentVillageHP);
-		PhotonPropertyHelper.SetPlayerProp(PhotonNetwork.LocalPlayer.ActorNumber, PlayerPropKeys.VDamageProcessCompleted, true);
-
-		// 누적 받은 데미지 저장
+		// 누적 받은 데미지와 VillageHP를 함께 전송해 종료 판정 시 마지막 피해가 누락되지 않도록 한다.
 		float cumulativeReceived = PhotonPropertyHelper.GetPlayerProp<float>(PhotonNetwork.LocalPlayer.ActorNumber, PlayerPropKeys.CumulativeDamageReceived, 0f);
 		cumulativeReceived += damage;
-		PhotonPropertyHelper.SetPlayerProp(PhotonNetwork.LocalPlayer.ActorNumber, PlayerPropKeys.CumulativeDamageReceived, cumulativeReceived);
+		var villageProps = new Hashtable
+		{
+			{ PlayerPropKeys.VillageHP, currentVillageHP },
+			{ PlayerPropKeys.VDamageProcessCompleted, true },
+			{ PlayerPropKeys.CumulativeDamageReceived, cumulativeReceived }
+		};
+		PhotonPropertyHelper.SetPlayerProps(PhotonNetwork.LocalPlayer.ActorNumber, villageProps);
 		InitTreeAtkMultRate();
 
 		//데미지 처리가 끝났다고 MasterClient에게 송신
@@ -390,13 +392,17 @@ public class PlayerStatus : MonoBehaviourPunCallbacks
 		damage = GetExpectedVillageDamageInternal(damage);
 
 		currentVillageHP -= damage;
-		PhotonPropertyHelper.SetPlayerProp(aiNumber, PlayerPropKeys.VillageHP, currentVillageHP);
-		PhotonPropertyHelper.SetPlayerProp(aiNumber, PlayerPropKeys.VDamageProcessCompleted, true);
 
 		// 누적 받은 데미지 저장 (AI)
 		float cumulativeReceived = PhotonPropertyHelper.GetPlayerProp<float>(aiNumber, PlayerPropKeys.CumulativeDamageReceived, 0f);
 		cumulativeReceived += damage;
-		PhotonPropertyHelper.SetPlayerProp(aiNumber, PlayerPropKeys.CumulativeDamageReceived, cumulativeReceived);
+		var aiVillageProps = new Hashtable
+		{
+			{ PlayerPropKeys.VillageHP, currentVillageHP },
+			{ PlayerPropKeys.VDamageProcessCompleted, true },
+			{ PlayerPropKeys.CumulativeDamageReceived, cumulativeReceived }
+		};
+		PhotonPropertyHelper.SetPlayerProps(aiNumber, aiVillageProps);
 		InitTreeAtkMultRate(aiNumber);
 
 		TurnManager.Instance.TreeDamageChecker();

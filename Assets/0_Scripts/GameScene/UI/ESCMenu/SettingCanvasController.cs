@@ -214,14 +214,7 @@ public class SettingCanvasController : MonoBehaviour
                 if (i < playerList.Length)
                 {
                     playerNameTexts[i].gameObject.SetActive(true);
-                    if (string.IsNullOrEmpty(playerList[i].NickName))
-                    {
-                        playerNameTexts[i].SetText("Player {0}", playerList[i].ActorNumber);
-                    }
-                    else
-                    {
-                        playerNameTexts[i].SetText(playerList[i].NickName);
-                    }
+                    playerNameTexts[i].SetText(GameManager.ResolvePlayerNickname(playerList[i], $"Player {playerList[i].ActorNumber}"));
 
                 }
                 else

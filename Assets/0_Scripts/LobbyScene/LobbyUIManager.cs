@@ -9,7 +9,21 @@ public class LobbyUIManager : MonoBehaviour
 	private void Awake()
 	{
 		if (instance == null)
+		{
 			instance = this;
+		}
+		else if (instance != this)
+		{
+			return;
+		}
+
+		if (isConnectedUI != null)
+			isConnectedText = isConnectedUI.GetComponentInChildren<TextMeshProUGUI>();
+		if (NicknameUI != null)
+			NicknameText = NicknameUI.GetComponentInChildren<TextMeshProUGUI>();
+
+		setConnectedText("Disconnected");
+		setNickname(string.Empty);
 	}
 
 	//�г��Ӱ� ���� ������ ǥ���ϱ�
@@ -20,30 +34,23 @@ public class LobbyUIManager : MonoBehaviour
 	TextMeshProUGUI isConnectedText;
 	TextMeshProUGUI NicknameText;
 
-	private void Start()
-	{
-		isConnectedText = isConnectedUI.GetComponentInChildren<TextMeshProUGUI>();
-		NicknameText = NicknameUI.GetComponentInChildren<TextMeshProUGUI>();
-		
-		setConnectedText("Disconnected");
-		setNickname(string.Empty);
-	}
-
 	public void setConnectedText(string text)
 	{
-		if (isConnectedText == null)
+		if (isConnectedText == null && isConnectedUI != null)
 		{
 			isConnectedText = isConnectedUI.GetComponentInChildren<TextMeshProUGUI>();
 		}
-		isConnectedText.text = text;
+		if (isConnectedText != null)
+			isConnectedText.text = text;
 	}
 
 	public void setNickname(string name)
 	{
-		if (NicknameText == null)
+		if (NicknameText == null && NicknameUI != null)
 		{
 			NicknameText = NicknameUI.GetComponentInChildren<TextMeshProUGUI>();
 		}
-		NicknameText.text = "Nickname : " + name;
-	}	
+		if (NicknameText != null)
+			NicknameText.text = "Nickname : " + name;
+	}
 }

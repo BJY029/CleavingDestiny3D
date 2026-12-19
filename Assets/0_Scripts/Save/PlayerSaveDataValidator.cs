@@ -2,14 +2,14 @@ using System.Collections.Generic;
 
 public static class PlayerSaveDataValidator
 {
-    private const int CurrentVersion = 1;
+    private const int CurrentVersion = 2;
     private const string DefaultAxeSkinId = "axe_basic";
 
     public static bool ValidateAndRepair(PlayerSaveData data)
     {
         if (data == null) return false;
 
-        if (data.version <= 0) data.version = CurrentVersion;
+        if (data.version <= 0 || data.version < CurrentVersion) data.version = CurrentVersion;
 
         if (data.branchCount < 0) data.branchCount = 0;
 
@@ -33,6 +33,9 @@ public static class PlayerSaveDataValidator
         }
 
         if (string.IsNullOrWhiteSpace(data.equippedCharacterSkinId)) data.equippedCharacterSkinId = null;
+
+        data.stats ??= new PlayerStatsData();
+        data.stats.EnsureInitializedAndSanitize();
         return true;
     }
 
