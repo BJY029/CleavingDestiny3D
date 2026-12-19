@@ -101,7 +101,8 @@ public class AudioManager : MonoSingleton<AudioManager>
         sfx2DSource.PlayOneShot(data.clip, data.volume);
     }
 
-    public void PlaySfx3D(string id, Vector3 position, float? minDistance = null, float? maxDistance = null, AudioRolloffMode? rolloffMode = null)
+    public void PlaySfx3D(string id, Vector3 position, float? minDistance = null, float? maxDistance = null,
+        AudioRolloffMode? rolloffMode = null, float startSeconds = 0f, float volumeScale = 1f)
     {
         if (!TryGetData(id, out var data))
             return;
@@ -110,7 +111,9 @@ public class AudioManager : MonoSingleton<AudioManager>
 
         source.Stop();
         source.clip = data.clip;
-        source.volume = data.volume;
+        source.volume = data.volume * volumeScale;
+        if (source.clip && startSeconds > 0 && startSeconds < source.clip.length)
+            source.timeSamples = Mathf.RoundToInt(startSeconds * source.clip.frequency);
         source.pitch = data.pitch;
         source.spatialBlend = 1f;
         source.loop = false;

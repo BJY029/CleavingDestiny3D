@@ -80,6 +80,7 @@ public static class CharacterOnboarding
             var importer = (ModelImporter)AssetImporter.GetAtPath(report.modelPath);
             importer.animationType = ModelImporterAnimationType.Human;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            importer.isReadable = true; // FirstPersonArms extracts the arm mesh at runtime.
             var original = AssetImporter.GetAtPath(ToAssetPath(source)) as ModelImporter;
             var humanDescription = original != null && original.animationType == ModelImporterAnimationType.Human ? original.humanDescription : importer.humanDescription;
             humanDescription.skeleton = Array.Empty<SkeletonBone>();

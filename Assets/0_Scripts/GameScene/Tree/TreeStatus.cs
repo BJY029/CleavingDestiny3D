@@ -8,6 +8,7 @@ public class TreeStatus : MonoBehaviourPunCallbacks
 {
 	public static TreeStatus Instance;
 	private TreeDamageVisual treeDamageVisual;
+	public TreeDamageVisual DamageVisual => treeDamageVisual;
 	private void Awake()
 	{
 		if (Instance != null && Instance != this)

@@ -410,6 +410,12 @@ AnimatorController:
   m_Name: NewPlayerAnimation
   serializedVersion: 5
   m_AnimatorParameters:
+  - m_Name: StrikeSpeed
+    m_Type: 1
+    m_DefaultFloat: 0.85
+    m_DefaultInt: 0
+    m_DefaultBool: 0
+    m_Controller: {fileID: 9100000}
   - m_Name: Speed_X
     m_Type: 1
     m_DefaultFloat: 0
@@ -717,7 +723,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Hit_3H
-  m_Speed: 1.5
+  m_Speed: 1
   m_CycleOffset: 0
   m_Transitions:
   - {fileID: 2150338919861797479}
@@ -727,13 +733,13 @@ AnimatorState:
   m_IKOnFeet: 0
   m_WriteDefaultValues: 1
   m_Mirror: 0
-  m_SpeedParameterActive: 0
+  m_SpeedParameterActive: 1
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
   m_Motion: {fileID: 1394515341359048639, guid: f05d8bba81c55644cb4968268b3fd647, type: 3}
   m_Tag: 
-  m_SpeedParameter: 
+  m_SpeedParameter: StrikeSpeed
   m_MirrorParameter: 
   m_CycleOffsetParameter: 
   m_TimeParameter: 
