@@ -78,12 +78,13 @@ public partial class PlayerController
     private bool UpdateEmote()
     {
         Keyboard keyboard = Keyboard.current;
+        InputAction emoteAction = KeyInteractManager.Instance?.EmoteAction;
         //현재 이모트 상태가 아니고
         if (emoteState == LocalEmoteState.None)
         {
+            //이모트 키(기본 B, 옵션에서 변경 가능)가 이번 프레임에 눌린 경우, 이모트 휠 활성화를 시도한다.
+            if (emoteAction?.WasPressedThisFrame() == true) return TryOpenEmoteWheel();
             if (keyboard == null) return false;
-            //키보드 b키가 이번 프레임에 눌린 경우, 이모트 휠 활성화를 시도한다.
-            if (keyboard.bKey.wasPressedThisFrame) return TryOpenEmoteWheel();
             //f8키가 눌린 경우 0번 이모트 시작(임시)
             return keyboard.f8Key.wasPressedThisFrame && TryStartEmote(0);
         }
@@ -107,7 +108,7 @@ public partial class PlayerController
         if (emoteState == LocalEmoteState.Selecting)
         {
             //이모트 휠의 가상 포인터 계산
-            UpdateEmoteWheel(keyboard);
+            UpdateEmoteWheel(keyboard, emoteAction);
             return true;
         }
 
@@ -155,9 +156,9 @@ public partial class PlayerController
         return true;
     }
 
-    private void UpdateEmoteWheel(Keyboard keyboard)
+    private void UpdateEmoteWheel(Keyboard keyboard, InputAction emoteAction)
     {
-        if (emoteWheel == null || !emoteWheel.IsOpen || keyboard == null || keyboard.escapeKey.wasPressedThisFrame)
+        if (emoteWheel == null || !emoteWheel.IsOpen || keyboard == null || emoteAction == null || keyboard.escapeKey.wasPressedThisFrame)
         {
             ResolveEmoteWheel(confirm: false);
             return;
@@ -165,8 +166,8 @@ public partial class PlayerController
 
         //마우스의 현재 이동량을 전송
         emoteWheel.MoveSelection(Mouse.current?.delta.ReadValue() ?? Vector2.zero);
-        if (!keyboard.bKey.isPressed) //b키가 떼졌을 때 현재 프레임에 뗴진 경우
-            ResolveEmoteWheel(confirm: keyboard.bKey.wasReleasedThisFrame);
+        if (!emoteAction.IsPressed()) //이모트 키가 현재 프레임에 떼진 경우에만 선택을 확정
+            ResolveEmoteWheel(confirm: emoteAction.WasReleasedThisFrame());
     }
 
     private void ResolveEmoteWheel(bool confirm)

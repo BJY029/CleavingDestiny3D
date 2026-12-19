@@ -11,6 +11,7 @@ public class KeyInteractManager : MonoSceneSingleton<KeyInteractManager>
 {
     private InputSystem_Actions _inputActions;
     public InputSystem_Actions InputActions => _inputActions;
+    public InputAction EmoteAction => _inputActions?.Player.Emote; // 이모트 휠 키 (리바인딩 지원)
 
     public event Action<Vector2> OnMoveInput; // 이동 입력 이벤트
     public event Action<Vector2> OnMousePositionInput; // 마우스 위치 입력 이벤트
