@@ -10,6 +10,7 @@ public class TreeDamageVisual : MonoBehaviour
     public Transform Trunk => trunk.transform;
     private Mesh mesh;
     private Material cutMaterial;
+    private static readonly Color CutTint = new(0.6f, 0.56f, 0.5f);
     private Vector3[] original;
     private Vector3[] points;
     private float[] depths;
@@ -19,10 +20,31 @@ public class TreeDamageVisual : MonoBehaviour
     private readonly List<int> wood = new();
     private readonly List<(int a, int b)> rim = new();
     private float center;
-    private const float HalfHeight = 0.28f;
-    private const float CutRadius = 0.61f;
+    private const float HalfHeight = 0.12f;
+    // 도끼날이 지나간 자리는 높이가 거의 없는 가로 칼자국으로 남는다. 이 값은 칼자국 높이의 절반이다.
+    private const float SlitHalf = 0.016f;
+    // 칼자국의 깊이와 길이는 그 타격이 깎은 체력 비율에 비례한다.
+    // 날이 박힐 자리는 있어야 하므로, 데미지가 도착하기 전에도 Bite만큼은 먼저 베인다.
+    private const float Bite = 0.02f;
+    private const float DepthPerHealth = 2.2f;
+    // 줄기가 굵으므로(반지름 약 1.3) 칼자국도 그에 맞게 길어야 한다.
+    private const float MinReach = 0.5f;
+    private const float MaxReach = 1.15f;
+    // 타격 애니메이션과 체력 갱신은 따로 도착한다. 이 시간 안에 온 체력 감소는 방금 벤 자리에 더한다.
+    private const float DamageWindow = 1.5f;
+    private Vector3 lastCut;
+    private float lastCutTime = float.NegativeInfinity;
+    private float banked;
+    /// <summary>칼자국 모양이 바뀔 때마다 증가한다. 박힌 도끼날이 깊어진 자리를 따라가는 데 쓴다.</summary>
+    public int Revision { get; private set; }
+
     private const float MaxDepth = 0.66f;
-    private const float MaxEdge = 0.07f;
+    private const float MaxEdge = 0.05f;
+    private Vector3[] baseNormals;
+    private Vector3[] normals;
+    private float[] insets;
+    private int[] weld;
+    private Vector3[] welded;
     private readonly List<int> cutVertices = new();
 
     private void Awake()
@@ -41,6 +63,9 @@ public class TreeDamageVisual : MonoBehaviour
         var materials = damaged.GetComponent<MeshRenderer>().sharedMaterials;
         cutMaterial = new Material(materials[1]);
         cutMaterial.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
+        // 밝은 속살은 껍질과 어울리지 않으므로, 빛이 들지 않는 틈처럼 어두운 나무색으로 칠한다.
+        Color shade = cutMaterial.GetColor("_BaseColor");
+        cutMaterial.SetColor("_BaseColor", new Color(shade.r * CutTint.r, shade.g * CutTint.g, shade.b * CutTint.b, shade.a));
         materials[1] = cutMaterial;
         trunk.GetComponent<MeshRenderer>().sharedMaterials = materials;
     }
@@ -67,7 +92,7 @@ public class TreeDamageVisual : MonoBehaviour
         var colors = new List<Color32>(source.colors32);
         var uv = new List<Vector2>(source.uv);
         var uv2 = new List<Vector2>(source.uv2);
-        float[] planes = { center - HalfHeight, center - 0.13f, center, center + 0.13f, center + HalfHeight };
+        float[] planes = { center - HalfHeight, center - SlitHalf, center, center + SlitHalf, center + HalfHeight };
 
         bool InsideBand(int index) => vertices[index].y > planes[0] && vertices[index].y < planes[^1];
 
@@ -152,6 +177,18 @@ public class TreeDamageVisual : MonoBehaviour
         original = vertices.ToArray();
         points = vertices.ToArray();
         depths = new float[points.Length];
+        insets = new float[points.Length];
+        baseNormals = normals.ToArray();
+        this.normals = normals.ToArray();
+        // UV 이음매에서 갈라진 정점들이 같은 법선을 갖도록 위치로 묶는다.
+        weld = new int[points.Length];
+        var groups = new Dictionary<Vector3, int>();
+        foreach (int i in cutVertices)
+        {
+            if (!groups.TryGetValue(original[i], out int group)) groups[original[i]] = group = groups.Count;
+            weld[i] = group;
+        }
+        welded = new Vector3[groups.Count];
         mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
         mesh.SetVertices(vertices);
         mesh.SetNormals(normals);
@@ -191,18 +228,29 @@ public class TreeDamageVisual : MonoBehaviour
 
     public void Cut(Vector3 contact)
     {
-        var local = trunk.transform.InverseTransformPoint(contact);
-        local.y = 0;
-        local.Normalize();
+        if (!mesh) return;
+        lastCut = trunk.transform.InverseTransformPoint(contact);
+        lastCut.y = 0;
+        lastCut.Normalize();
+        lastCutTime = Time.time;
+        // 타격보다 먼저 도착한 체력 감소가 있으면 이 칼자국의 몫이다.
+        Carve(Bite + DepthPerHealth * banked);
+        banked = 0;
+        Refresh();
+    }
+
+    private void Carve(float amount)
+    {
+        float reach = Mathf.Lerp(MinReach, MaxReach, amount / 0.25f);
         foreach (int i in cutVertices)
         {
             Vector3 radial = original[i];
             radial.y = 0;
-            float distance = (radial - local * radial.magnitude).magnitude;
-            float weight = Mathf.SmoothStep(1, 0, distance / CutRadius);
-            depths[i] = Mathf.Min(MaxDepth, depths[i] + weight * 0.135f);
+            float distance = (radial - lastCut * radial.magnitude).magnitude;
+            // 이미 베인 곳을 다시 치면 칼자국이 옆으로 길어진다.
+            float weight = Mathf.SmoothStep(1, 0, distance / (reach + 0.35f * Mathf.Min(depths[i], MaxDepth)));
+            depths[i] = Mathf.Min(MaxDepth, depths[i] + weight * amount);
         }
-        Refresh();
     }
 
     public void UpdateVisual(float currentHP, float maxHp)
@@ -214,6 +262,14 @@ public class TreeDamageVisual : MonoBehaviour
         {
             float remaining = (1 - ratio) / (1 - previousRatio);
             foreach (int i in cutVertices) depths[i] *= remaining;
+            banked *= remaining;
+        }
+        else
+        {
+            float lost = previousRatio - ratio;
+            if (Time.time - lastCutTime < DamageWindow) Carve(DepthPerHealth * lost);
+            // 아직 타격이 도착하지 않았다. 다음 칼자국에 얹는다.
+            else banked = Mathf.Min(0.25f, banked + lost);
         }
         previousRatio = ratio;
         Refresh();
@@ -224,27 +280,49 @@ public class TreeDamageVisual : MonoBehaviour
         float damageScale = 1f + 0.6f * (1f - previousRatio);
         foreach (int i in cutVertices)
         {
-            Vector3 radial = original[i];
-            radial.y = 0;
-            float depth = Mathf.Min(MaxDepth, depths[i] * damageScale);
-            // Preserve a solid core and taper the entire cross-section to the bark.
-            depth = Mathf.Min(depth, Mathf.Max(0, radial.magnitude - 0.68f));
+            float inset = 0;
             float height = Mathf.Abs(original[i].y - center);
-            float halfOpening = Mathf.Lerp(0.115f, HalfHeight, depth / MaxDepth);
-            float inset = depth * Mathf.Clamp01(1 - height / halfOpening);
-            points[i] = original[i] - radial.normalized * inset;
+            // 중심선의 정점만 안으로 들어간다. 바로 위아래 줄은 제자리에 남아, 아무리 깊이 베여도 칼자국은 얇은 선으로 남는다.
+            if (height < SlitHalf * 0.5f)
+            {
+                Vector3 radial = original[i];
+                radial.y = 0;
+                float depth = Mathf.Min(MaxDepth, depths[i] * damageScale);
+                // Preserve a solid core.
+                inset = Mathf.Min(depth, Mathf.Max(0, radial.magnitude - 0.68f));
+                points[i] = original[i] - radial.normalized * inset;
+            }
+            insets[i] = inset;
         }
+
         wood.Clear();
         int start = bark.Count;
+        System.Array.Clear(welded, 0, welded.Length);
         for (int i = 0; i < band.Count; i += 3)
         {
             int a = band[i], b = band[i + 1], c = band[i + 2];
-            var target = points[a] != original[a] || points[b] != original[b] || points[c] != original[c] ? wood : bark;
+            bool cut = insets[a] > 0.004f || insets[b] > 0.004f || insets[c] > 0.004f;
+            var target = cut ? wood : bark;
             target.Add(a);
             target.Add(b);
             target.Add(c);
+            if (!cut) continue;
+            // 면적 가중 법선
+            Vector3 face = Vector3.Cross(points[b] - points[a], points[c] - points[a]);
+            welded[weld[a]] += face;
+            welded[weld[b]] += face;
+            welded[weld[c]] += face;
         }
+        foreach (int i in cutVertices)
+        {
+            // 껍질과 맞닿은 입구는 원래 법선을 지켜 껍질 쪽 음영이 바뀌지 않게 한다.
+            // 베인 삼각형에 속하지 않은 정점은 모인 법선이 없다. 0 법선은 조명 계산을 깨뜨리므로 원래 값을 쓴다.
+            Vector3 carved = welded[weld[i]];
+            normals[i] = insets[i] > 0 && carved.sqrMagnitude > 1e-12f ? carved.normalized : baseNormals[i];
+        }
+        Revision++;
         mesh.vertices = points;
+        mesh.normals = normals;
         mesh.SetTriangles(bark, 0);
         mesh.SetTriangles(wood, 1);
         bark.RemoveRange(start, bark.Count - start);

@@ -35,8 +35,8 @@ public class FirstPersonTweenAnimator : MonoBehaviour
     private bool armsBuilt;
 
     // 휘두르는 궤적에 남는 잔상
-    private const int TrailSteps = 20;
-    private const float TrailLength = 0.2f; // 진행도 기준 길이
+    private const int TrailSteps = 32;
+    private const float TrailLength = 0.3f; // 진행도 기준 길이
     private GameObject trail;
     private Mesh trailMesh;
     private Material trailMaterial;
@@ -182,24 +182,21 @@ public class FirstPersonTweenAnimator : MonoBehaviour
         };
     }
 
-    // 오른손 한 손으로 자루 중간을 들고 다니는 자세
-    private static readonly AxePose Carry = new(0.30f, -0.60f, 0.36f, 18, 58, 14, 0.42f);
+    // 오른손 한 손으로 도끼를 세워 드는 자세. 도끼머리는 화면 오른쪽 가운데에 오고 날은 앞을 향한다.
+    private static readonly AxePose Carry = new(0.30f, -0.68f, 0.22f, 20, 60, 50, 0.42f);
 
-    // 시간축은 타격 시점을 1로 하는 진행도. 0.59 부근은 정점에서 잠깐 멈추는 구간이다.
-    // 나무 앞에서 겨눈 도끼를 화면 밖 오른쪽 어깨 뒤까지 빼고, 수평에 가까운 큰 원으로 가로질러 벤다.
-    // 손이 먼저 출발하고 도끼머리가 늦게 따라오며, 오른손은 자루를 타고 내려온다.
+    // 시간축은 타격 시점을 1로 하는 진행도. 여기까지가 당기는 동작이고, SwingStart부터는 Swing이 맡는다.
+    // 벨 곳 앞에서 겨눈 도끼를 화면 밖 오른쪽 어깨 뒤까지 뺀다.
     private static readonly (float time, AxePose pose)[] Strike =
     {
-        (0.00f, new( 0.16f, -0.33f, -0.14f,  20, 24,  6, 0.54f)), // 벨 곳 바로 앞에 날을 겨눈다
-        (0.10f, new( 0.15f, -0.35f, -0.16f,  16, 21,  6, 0.55f)), // 반대쪽으로 살짝 눌러 탄력을 얻는다
-        (0.34f, new( 0.20f, -0.30f,  0.14f,  86, 24,  8, 0.52f)),
-        (0.59f, new( 0.24f, -0.22f,  0.32f, 148, 18, 10, 0.54f)), // 어깨 뒤로 완전히 당긴다
-        (0.61f, new( 0.24f, -0.22f,  0.32f, 150, 18, 10, 0.54f)),
-        (0.71f, new( 0.19f, -0.22f,  0.39f, 138, 14,  8, 0.51f)), // 손이 먼저 나간다
-        (0.83f, new( 0.17f, -0.24f,  0.34f,  96,  6,  4, 0.46f)),
-        (1.00f, new( 0.24f, -0.27f,  0.07f,  20, -4,  0, 0.42f)),
+        (0.00f, new( 0.16f, -0.38f, -0.16f,  22,  1,  6, 0.54f)), // 벨 곳 바로 앞에 날을 겨눈다
+        (0.10f, new( 0.15f, -0.40f, -0.18f,  18, -1,  6, 0.55f)), // 반대쪽으로 살짝 눌러 탄력을 얻는다
+        (0.34f, new( 0.21f, -0.35f,  0.16f,  92,  6,  8, 0.52f)),
+        (0.59f, new( 0.25f, -0.25f,  0.44f, 166,  8, 10, 0.54f)), // 어깨 뒤로 완전히 당긴다
+        (1.00f, new( 0.25f, -0.25f,  0.43f, 176,  9, 10, 0.54f)), // 버티는 동안에도 조금씩 더 감긴다
     };
-    private static readonly AxePose Impact = Strike[^1].pose;
+    private const float SwingStart = 0.6f;
+    private static readonly AxePose Impact = new(0.24f, -0.34f, 0.07f, 20, 1, 0, 0.42f);
     private static readonly AnimationCurve[] StrikeCurves = BuildStrikeCurves();
 
     private static AnimationCurve[] BuildStrikeCurves()
@@ -217,10 +214,8 @@ public class FirstPersonTweenAnimator : MonoBehaviour
             for (int i = 0; i < keys.Length; i++)
             {
                 float tangent = 0;
-                // 마지막 키는 속도를 유지한 채 나무에 부딪힌다.
-                if (i == keys.Length - 1) tangent = Slope(i - 1) * 1.15f;
                 // 조화 평균 접선은 키 사이에서 값이 넘치지 않는다.
-                else if (i > 0 && Slope(i - 1) * Slope(i) > 0) tangent = 2 / (1 / Slope(i - 1) + 1 / Slope(i));
+                if (i > 0 && i < keys.Length - 1 && Slope(i - 1) * Slope(i) > 0) tangent = 2 / (1 / Slope(i - 1) + 1 / Slope(i));
                 keys[i] = new Keyframe(Strike[i].time, channel(Strike[i].pose), tangent, tangent);
             }
             curves[c] = new AnimationCurve(keys);
@@ -232,10 +227,29 @@ public class FirstPersonTweenAnimator : MonoBehaviour
         StrikeCurves[0].Evaluate(t), StrikeCurves[1].Evaluate(t), StrikeCurves[2].Evaluate(t),
         StrikeCurves[3].Evaluate(t), StrikeCurves[4].Evaluate(t), StrikeCurves[5].Evaluate(t), StrikeCurves[6].Evaluate(t));
 
+    // 휘두르기는 가속형이다. 거의 멈춘 상태에서 출발해 나무에 닿는 순간 가장 빠르다.
+    // 손이 먼저 나가고(낮은 지수) 도끼머리는 늦게 따라오다 끝에서 채찍처럼 돌아 나온다(높은 지수).
+    private static AxePose Swing(float progress)
+    {
+        float u = Mathf.InverseLerp(SwingStart, 1, progress);
+        AxePose from = SampleStrike(SwingStart);
+        float hands = Mathf.Pow(u, 1.5f);
+        float head = Mathf.Pow(u, 2.6f);
+        AxePose pose = from;
+        pose.knob = Vector3.Lerp(from.knob, Impact.knob, hands);
+        // 손은 앞으로 뻗었다가 몸쪽으로 당기며 벤다.
+        pose.knob += new Vector3(-0.05f, 0, 0.10f) * Mathf.Sin(Mathf.PI * Mathf.Pow(u, 1.2f));
+        pose.azimuth = Mathf.Lerp(from.azimuth, Impact.azimuth, head);
+        pose.elevation = Mathf.Lerp(from.elevation, Impact.elevation, Mathf.Pow(u, 2f));
+        pose.roll = Mathf.Lerp(from.roll, Impact.roll, head);
+        pose.slide = Mathf.Lerp(from.slide, Impact.slide, hands);
+        return pose;
+    }
+
     // 타격에 가까울수록 실제 벨 지점에 맞춰 보정한 자세
     private static AxePose AimedStrike(float progress, float slope, Vector3 correction)
     {
-        AxePose pose = SampleStrike(progress);
+        AxePose pose = progress > SwingStart ? Swing(progress) : SampleStrike(progress);
         float aim = 1 - 0.75f * Ramp(0.1f, 0.5f, progress) + 0.75f * Ramp(0.62f, 1f, progress);
         pose.elevation += slope * aim;
         pose.knob += correction * aim;
@@ -246,7 +260,7 @@ public class FirstPersonTweenAnimator : MonoBehaviour
         Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, value));
 
     // 상체를 오른쪽으로 비튼 정도. 시선과 어깨가 함께 돌았다가 도끼보다 먼저 풀린다.
-    private static float Coil(float progress) => Ramp(0.1f, 0.58f, progress) * (1 - Ramp(0.66f, 1f, progress));
+    private static float Coil(float progress) => Ramp(0.1f, 0.58f, progress) * (1 - Mathf.Pow(Mathf.InverseLerp(0.62f, 1f, progress), 2));
 
     // progress는 타격까지 걸리는 시간을 1로 잰 값이며 3인칭 클립과 공유한다.
     public void UpdateAxe(Camera view, bool preparing, float progress, Vector3? contact)
@@ -330,11 +344,15 @@ public class FirstPersonTweenAnimator : MonoBehaviour
         float run = Mathf.InverseLerp(3.8f, 6f, speed);
         float side = Mathf.Sin(stride - 0.5f) * walk;
         float step = Mathf.Sin(2 * stride - 0.8f) * walk;
+        float bounce = 1 + 0.9f * run;
         AxePose carry = Carry;
-        carry.knob += new Vector3(0.022f * side + sway.x, 0.007f * breath + 0.016f * step - 0.03f * run + sway.y, 0.018f * side);
-        carry.azimuth += 1.2f * drift + 3.5f * side + 60f * sway.x;
-        carry.elevation += 1.1f * breath + 2.2f * step - 7f * run + 40f * sway.y;
-        carry.roll += 2f * side;
+        // 달릴 때는 도끼를 몸 앞으로 당겨 비스듬히 기울이고 더 크게 흔든다.
+        carry.knob += new Vector3(0.016f * side * bounce + sway.x - 0.02f * run,
+            0.005f * breath + 0.014f * step * bounce - 0.03f * run + sway.y, 0.012f * side - 0.03f * run);
+        // 세운 자루는 방위각이 바뀌어도 조금만 기울므로 크게 준다.
+        carry.azimuth += 2f * drift + 7f * side * bounce - 8f * run + 110f * sway.x;
+        carry.elevation += 0.8f * breath + 1.8f * step * bounce - 10f * run + 40f * sway.y;
+        carry.roll += 3f * side * bounce;
         if (lift < 1) pose = AxePose.Lerp(carry, pose, lift);
         // 양손으로 옮겨 쥐는 동안 도끼머리가 무게 때문에 잠깐 처진다.
         if (!striking) pose.elevation -= 7f * Mathf.Sin(lift * Mathf.PI);
@@ -352,9 +370,9 @@ public class FirstPersonTweenAnimator : MonoBehaviour
     {
         float head = Mathf.Min(progress, 1);
         // 꼬리는 타격 후에도 계속 따라와 홈으로 빨려 들어가며 사라진다.
-        float tail = Mathf.Max(0.64f, progress - TrailLength);
-        if (progress >= 1) tail = Mathf.Max(tail, 1 - TrailLength + impactAge * 2.5f);
-        bool visible = progress > 0.64f && tail < 1 && (progress < 1 || impactAge < 0.08f);
+        float tail = Mathf.Max(0.7f, progress - TrailLength);
+        if (progress >= 1) tail = Mathf.Max(tail, 1 - TrailLength + impactAge * 5f);
+        bool visible = progress > 0.7f && tail < 1 && (progress < 1 || impactAge < 0.06f);
         if (!visible)
         {
             if (trail) trail.SetActive(false);
@@ -378,7 +396,7 @@ public class FirstPersonTweenAnimator : MonoBehaviour
         trailMesh.RecalculateBounds();
     }
 
-    private const float TrailAlpha = 0.38f;
+    private const float TrailAlpha = 0.5f;
 
     private void BuildTrail(Transform holder)
     {
@@ -430,13 +448,14 @@ public class FirstPersonTweenAnimator : MonoBehaviour
         // 벨 곳을 바라보고, 당길 때 어깨를 따라 돌았다가, 내려치며 체중을 싣는다.
         float focus = striking && progress >= 1 ? 1 - Ramp(1.9f, 3.1f, progress) : Mathf.SmoothStep(0, 1, ready);
         Vector3 sight = Quaternion.LookRotation(contactLocal).eulerAngles;
-        angles.x += Mathf.Clamp(Mathf.DeltaAngle(0, sight.x), -10, 20) * 0.5f * focus;
+        // 벨 곳을 화면 하단에 두기 위해 시선은 조금만 숙인다.
+        angles.x += Mathf.Clamp(Mathf.DeltaAngle(0, sight.x), -10, 20) * 0.15f * focus;
         angles.y += Mathf.Clamp(Mathf.DeltaAngle(0, sight.y), -20, 20) * 0.3f * focus;
         if (striking)
         {
             float coil = Coil(progress);
-            float drive = Ramp(0.7f, 1f, progress) * (1 - Ramp(1.35f, 2.3f, progress));
-            angles += new Vector3(-1.5f, 13f, -3f) * coil + new Vector3(1.2f, -4f, 2.2f) * drive;
+            float drive = Mathf.Pow(Mathf.InverseLerp(0.7f, 1f, progress), 2) * (1 - Ramp(1.35f, 2.3f, progress));
+            angles += new Vector3(-1.5f, 16f, -3.5f) * coil + new Vector3(1.4f, -5f, 2.5f) * drive;
             position += new Vector3(0.05f, 0.01f, -0.05f) * coil + new Vector3(-0.04f, -0.025f, 0.05f) * drive;
         }
         if (impactAge < impactDuration)

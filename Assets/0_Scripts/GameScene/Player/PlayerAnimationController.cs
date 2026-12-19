@@ -186,6 +186,18 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
         tree = TreeStatus.Instance ? TreeStatus.Instance.DamageVisual : null;
     }
 
+    private int embeddedRevision;
+
+    // Anchor behind the cut face, in the moving trunk's coordinate system.
+    private void EmbedBlade()
+    {
+        embeddedRevision = tree.Revision;
+        if (!tree.TryContact(transform.position, out Vector3 notch)) return;
+        Vector3 inward = Vector3.ProjectOnPlane(tree.Trunk.position - notch, Vector3.up).normalized;
+        embeddedLocal = tree.Trunk.InverseTransformPoint(notch + inward * 0.045f);
+        embedded = true;
+    }
+
     private bool swinging;
     private bool impacted;
     private bool embedded;
@@ -196,9 +208,9 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
     private static readonly int StrikeState = Animator.StringToHash("Hit_3H");
     private static readonly int StrikeSpeed = Animator.StringToHash("StrikeSpeed");
     private const float WindupSpeed = 0.85f;
-    private const float LoadHold = 0.13f;
-    // 내려치는 구간이 약 0.16초가 되어 궤적이 눈에 읽히는 속도
-    private const float SwingSpeed = 1.6f;
+    private const float LoadHold = 0.3f;
+    // 내려치는 구간이 약 0.13초가 되어 궤적이 눈에 읽히는 속도
+    private const float SwingSpeed = 1.9f;
     private float loadTime;
     private float impactHold;
     private bool swingSoundPlayed;
@@ -282,15 +294,11 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
             if (hasContact && tree)
             {
                 tree.Cut(contact);
-                // Anchor behind the new cut face, in the moving trunk's coordinate system.
-                if (tree.TryContact(transform.position, out Vector3 notch))
-                {
-                    Vector3 inward = Vector3.ProjectOnPlane(tree.Trunk.position - notch, Vector3.up).normalized;
-                    embeddedLocal = tree.Trunk.InverseTransformPoint(notch + inward * 0.045f);
-                    embedded = true;
-                }
+                EmbedBlade();
             }
         }
+        // 데미지가 도착해 칼자국이 깊어지면, 박힌 날도 그 깊이까지 따라 들어간다.
+        else if (embedded && tree && tree.Revision != embeddedRevision && strikeProgress <= 1) EmbedBlade();
 
         if (hasContact && axeTransform && animator.isHuman)
         {
