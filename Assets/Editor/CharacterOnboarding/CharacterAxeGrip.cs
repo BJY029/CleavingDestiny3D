@@ -20,8 +20,8 @@ public static class CharacterAxeGrip
     /// <summary>
     /// Right-hand bone axes differ between rigs, so the template's axe rotation can point elsewhere on a new model.
     /// Poses both characters with the same idle frame and gives the new axe the template's world rotation.
-    /// The left-hand target, axe effect anchor and axe skin are children of the pivot, and the stowed pose is
-    /// captured from the hand at runtime, so all of them follow this one transform.
+    /// The left-hand target, axe effect anchor and axe skin are children of the pivot and follow this one transform.
+    /// Clears the stow pose and hand offset copied from the template; tune them per character afterwards.
     /// </summary>
     public static Vector3 Align(string prefabPath)
     {
@@ -38,6 +38,12 @@ public static class CharacterAxeGrip
             Transform axe = Axe(player);
             axe.localRotation = toHand * reference.rotation;
             axe.localPosition = posed.parent.InverseTransformPoint(posed.parent.position + reference.position - reference.parent.position);
+            // The template's stow values are relative to its own chest bone and do not fit another rig.
+            var animation = player.GetComponent<PlayerAnimationController>();
+            Field("useAxeStowPose").SetValue(animation, false);
+            Field("axeStowPosition").SetValue(animation, Vector3.zero);
+            Field("axeStowRotation").SetValue(animation, Vector3.zero);
+            Field("axeHandoffHandOffset").SetValue(animation, Vector3.zero);
             PrefabUtility.SaveAsPrefabAsset(player, prefabPath);
             return axe.localEulerAngles;
         }

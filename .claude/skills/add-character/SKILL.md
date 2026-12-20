@@ -84,7 +84,7 @@ return CharacterOnboarding.Build("Assets/Rig/BluePlayer/model.fbx", "Blue Knight
 
 `Left hand misses the axe handle` 경고는 대기 자세에서 왼손이 자루에서 5cm 넘게 떨어졌다는 뜻이다(정상 캐릭터는 0~2.4cm). 경고가 없어도 이미지는 확인한다.
 
-이 기능이 생기기 전에 만든 캐릭터를 맞추거나, 손으로 고친 값을 자동값으로 되돌릴 때는 다음을 실행한다. 손으로 조절한 값은 덮어쓴다.
+이 기능이 생기기 전에 만든 캐릭터를 맞추거나, 손으로 고친 값을 자동값으로 되돌릴 때는 다음을 실행한다. 손으로 조절한 값은 덮어쓰고, 등 위치와 손 오프셋도 초기화하므로 다시 맞춰야 한다.
 
 ```csharp
 CharacterAxeGrip.Align("Assets/Resources/Player/Characters/blue_knight.prefab");
@@ -100,11 +100,15 @@ return CharacterOnboarding.RefreshPreviews("Assets/CharacterOnboarding/blue_knig
 | 손끝만 자루에 얹힘 | `AxePivot` 위치. 너무 밀어 넣으면 손가락이 자루에 파묻힌다 |
 | 왼손이 자루를 감싸지 않음 | `LeftHandTarget` 위치 |
 | 등에 멘 도끼가 머리나 몸을 뚫음 | `PlayerAnimationController`의 `Use Axe Stow Pose`를 켜고 `Axe Stow Position/Rotation`(가슴뼈 기준 `AxePivot` 위치) |
-| 등 뒤로 넘기거나 꺼내는 동안 머리를 뚫음 | `Axe Handoff Hand Offset`(몸 기준 오른쪽/위/앞, m). 뒤로 미는 것이 가장 효과적이다 |
+| 등 뒤로 넘기거나 꺼내는 동안 머리를 뚫음 | `Axe Handoff Hand Offset`(몸 기준 오른쪽/위/앞, m). 오른쪽과 뒤로 민다 |
+| 등에 멘 도끼가 몸에서 떨어져 보임 | `Axe Stow Rotation`으로 날 쪽을 등에 눕힌다 |
 
 - 사용자가 도끼 스킨 안의 메시 기준으로 값을 주면(예: Position -0.33, 0.322, 0.011) 스킨 프리팹을 고치지 않는다. 스킨의 기존 값(-0.323, 0.349, 0.027 / 336.6, 257.1, 61.5)과의 차이를 `AxePivot`에 옮겨 적용한다. 스킨 프리팹과 공용 코드는 모든 캐릭터에 영향을 준다.
 - 손은 가까이서 여러 각도로 본다. 전신 이미지로는 손끝만 닿은 것과 쥔 것이 구분되지 않는다.
-- 등 위치는 손을 놓는 순간의 도끼 위치와 최대한 같게 잡는다. 멀면 손을 놓자마자 도끼가 혼자 미끄러져 내려가 어색하다. 머리를 뚫으면 등 위치를 멀리 옮기지 말고 `Axe Handoff Hand Offset`으로 손을 더 뒤로 넘긴 뒤, 남는 몇 cm만 등 위치로 보정한다(`swan_knight`는 손 18cm, 남는 이동 1.5cm).
+- 등 위치는 새 캐릭터마다 반드시 맞춘다. 자동 정렬은 이 값을 비워 두므로, 그대로 두면 손을 놓는 순간의 기울기로 고정되어 날 쪽이 등에서 35~57cm 떨어진다. 현재 모든 캐릭터에 맞춘 값이 있으니 `Player1`과 `sun_knight`를 본보기로 삼는다.
+  1. **손잡이를 축으로 날 쪽만 등으로 눕힌다.** 옆에서 보아 자루가 등과 나란하고, 뒤에서 보아 오른쪽 어깨에서 왼쪽 허리로 비스듬하게(`Axe Stow Rotation`). 날 쪽 간격은 12~23cm, 손잡이 쪽은 1~6cm가 정상이다.
+  2. **손을 놓는 위치와 등 위치의 손잡이가 같은 점이 되게** `Axe Handoff Hand Offset`을 맞춘다(오른쪽 4~30cm, 아래 0~21cm, 뒤 10~17cm). 손잡이가 어긋나면 도끼가 혼자 미끄러져 내려가 어색하다.
+  3. 투구와 몸통은 모든 이모트에서 뚫지 않아야 한다. 깃털 장식은 뚫어도 되고, 무릎 꿇을 때 발이 날에 살짝 닿는 정도는 괜찮다.
 - 등 위치는 정지 자세만 보지 말고, 기도와 눕기 이모트, 그리고 넘기는 동작(Disarm, Equip)의 중간 프레임에서 도끼가 머리를 지나는지 확인한다. `Preview_axe.png`에는 중간 프레임이 없다.
 
 ## 5. 이모트 재생 검사
@@ -155,6 +159,7 @@ UGS 게시, 실제 구매, 커밋은 사용자가 요청하지 않으면 하지 
 | `Prefab dependencies changed` | 미리보기 이후 프리팹, 재질, 이모트가 바뀜. `RefreshPreviews` 후 다시 본다 |
 | `Left hand misses the axe handle` 경고, 도끼가 손을 벗어나거나 등에서 튀어나옴 | 오른손 뼈 축이 다름. 4번대로 `AxePivot`을 맞춘다 |
 | `... must be children of the axe pivot` | `LeftHandTarget`, `EffectTarget`, `AxeVisualRoot`가 `AxePivot` 밖으로 옮겨짐. `Player1`과 같은 구조로 되돌린다 |
+| `Could not play an emote to check the stowed axe` | 플레이 후 Photon 방 상태가 에디터에 남음. `PhotonNetwork.InRoom`이 true면 `EditorUtility.RequestScriptReload()` 후 다시 실행한다 |
 | `Emote catalog: ...` | 캐릭터가 아니라 이모트 카탈로그의 오류. `add-emote`로 해결한다 |
 | `ID already belongs` / `already exists` | 이미 쓰는 ID. 다른 ID를 쓴다 |
 | 로비에 기본 캐릭터가 나옴 | SO의 `lobbyPrefab`이 비어 있음 |
