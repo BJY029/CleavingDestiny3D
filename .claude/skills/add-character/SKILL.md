@@ -5,7 +5,7 @@ description: CleavingDestiny3D에 새 플레이어 캐릭터(스킨)를 추가�
 
 # 캐릭터 추가
 
-대부분의 작업은 에디터 도구 `Assets/Editor/CharacterOnboarding/CharacterOnboarding.cs`가 한다. UnityMCP `execute_code`로 호출한다.
+대부분의 작업은 에디터 도구 `Assets/Editor/CharacterOnboarding/CharacterOnboarding.cs`가 한다(도끼 위치는 같은 폴더의 `CharacterAxeGrip.cs`). UnityMCP `execute_code`로 호출한다.
 이 파일이 유일한 최신본이다. `Tools/Skills/unity-character-onboarding`은 Codex용 이전 버전이고 거기 든 스크립트에는 로비, 이모트 처리가 없으므로 덮어쓰지 않는다.
 
 캐릭터 하나가 쓰이는 곳은 다음과 같다. 하나라도 빠지면 그 화면만 조용히 기본 캐릭터로 나온다.
@@ -39,6 +39,7 @@ return CharacterOnboarding.Build("Assets/Rig/BluePlayer/model.fbx", "Blue Knight
 
 - 인게임 프리팹은 `Player1`을 복제해 몸만 바꾼 것이다. Photon, 카메라, 도끼, 이펙트, 이모트 카탈로그 연결은 그대로 유지된다.
 - 키는 FBX 임포트 배율로 맞춘다. 아바타를 만든 뒤 뼈의 Transform을 조절하면 Humanoid 비율이 깨지므로 그렇게 고치지 않는다.
+- 도끼 피벗(`AxePivot`)은 `Player1`의 대기 자세와 같은 방향이 되도록 자동으로 회전시킨다. 자세한 내용은 4번을 본다.
 - 로비 프리팹은 애니메이터와 메시만 담고, 발 높이와 중심을 기본 캐릭터에 맞춘다. 로비 씬에서 따로 위치를 조정하지 않는다.
 - 같은 입력으로 다시 실행하면 이어서 진행한다. 다른 입력으로 같은 ID를 쓰면 거부한다. 거부를 피하려고 폴더를 지우거나 `report.json`을 고치지 않는다.
 
@@ -48,18 +49,65 @@ return CharacterOnboarding.Build("Assets/Rig/BluePlayer/model.fbx", "Blue Knight
 
 | 파일 | 볼 것 |
 |---|---|
-| `Preview_idle.png`, `Preview_walk.png` | 비율, 텍스처와 색, 발 위치, 오른손의 도끼 위치 |
+| `Preview_idle.png`, `Preview_walk.png` | 비율, 텍스처와 색, 발 위치 |
 | `Preview_hit.png` | 어깨와 팔꿈치 변형 |
+| `Preview_axe.png` | 윗줄 `Player1`과 아랫줄 새 캐릭터의 도끼 비교. 4번의 기준으로 본다 |
 | `Preview_emotes.png` | 카탈로그 순서대로 모든 이모트의 중간 자세. 무릎 꿇기와 눕기에서 치마나 갑옷이 크게 뚫리거나 찢어지는지, 손이 몸에 깊이 파묻히는지 |
 | `Icon.png` | 투명 배경, 잘림, 다른 캐릭터와 어울리는지 |
 
-왼손이 도끼 자루에서 떨어져 보이는 것은 정상이다. 왼손 위치는 게임 중 IK가 맞추므로 정지 이미지로는 판단할 수 없다.
+`idle`, `walk`, `hit` 이미지에서 왼손이 자루에서 떨어져 보이는 것은 정상이다. 이 이미지에는 왼손 IK가 없다. 손과 도끼는 IK까지 실행하는 `Preview_axe.png`로 판단한다.
 
 프리팹이나 재질을 고쳤다면 `return CharacterOnboarding.RefreshPreviews("<report.json 경로>");`를 실행하고 다시 본다. 아이콘은 바뀌지 않는다. 등록 전에 이모트를 추가하거나 수정한 경우에도 프리팹의 의존성이 바뀌어 등록이 거부되므로 같은 방법으로 갱신한다.
 
 문제를 자신 있게 고칠 수 없으면 등록하지 말고, 무엇이 막혔는지 이미지와 함께 보고한다.
 
-## 4. 이모트 재생 검사
+## 4. 도끼와 효과 위치
+
+모델마다 오른손 뼈의 축이 다르다. 도끼를 공통 각도로 붙이면 뼈 구조는 정상이어도 자루가 손을 벗어나고 등에서는 뒤로 튀어나온다(`swan_knight`는 약 40° 어긋났다). `Build`가 이를 자동으로 맞추지만 결과는 반드시 눈으로 확인한다.
+
+맞추는 곳은 `AxePivot` 하나다. 나머지는 여기에 따라온다.
+
+| 대상 | 위치가 정해지는 방식 |
+|---|---|
+| 손에 쥔 도끼, 도끼 스킨 | `AxePivot`의 자식 |
+| 왼손 IK 목표 `LeftHandTarget` | `AxePivot`의 자식 |
+| 도끼 강화 효과 `EffectTarget`(`EffectPoints.Axe`) | `AxePivot`의 자식 |
+| 이모트 때 등에 멘 도끼 | 기본은 손이 어깨 뒤로 간 순간의 도끼 위치를 가슴뼈에 고정한다. `Use Axe Stow Pose`를 켠 캐릭터는 프리팹에 저장한 위치로 옮긴다 |
+| 저주, 은, 정화, 에너지 효과(`EffectPoints.Foot`) | 캐릭터 루트의 바닥 지점. 뼈에 붙이지 않는다 |
+| `Head`, `Body`, `RightHand`, `LeftHand` | 새 모델의 뼈에 자동 연결. 현재 이 위치를 쓰는 효과는 없다 |
+
+`Preview_axe.png`의 열은 왼쪽부터 오른손 확대, 들어 올리기, 휘두르기, 등에 멘 뒷모습, 등에 멘 옆모습이다. 윗줄과 비교해 다음을 본다.
+
+- 자루가 오른손 손가락 안쪽을 지나고, 도끼가 몸을 가로지르며, 날의 방향이 같은지
+- 들어 올릴 때 양손이 자루에 닿는지. 휘두르는 중에 왼손이 조금 떨어지는 것은 `Player1`도 같다
+- 등에 멘 도끼가 등을 따라 비스듬히 걸리는지. 수평으로 튀어나오거나 몸통을 관통하면 안 된다
+
+`Left hand misses the axe handle` 경고는 대기 자세에서 왼손이 자루에서 5cm 넘게 떨어졌다는 뜻이다(정상 캐릭터는 0~2.4cm). 경고가 없어도 이미지는 확인한다.
+
+이 기능이 생기기 전에 만든 캐릭터를 맞추거나, 손으로 고친 값을 자동값으로 되돌릴 때는 다음을 실행한다. 손으로 조절한 값은 덮어쓴다.
+
+```csharp
+CharacterAxeGrip.Align("Assets/Resources/Player/Characters/blue_knight.prefab");
+return CharacterOnboarding.RefreshPreviews("Assets/CharacterOnboarding/blue_knight/report.json");
+```
+
+### 자동으로 맞춘 뒤에도 어색할 때
+
+그 캐릭터 프리팹의 다음 값만 조절하고 `RefreshPreviews`로 다시 본다. 조절한 예는 `swan_knight`에 있다.
+
+| 증상 | 조절할 값 |
+|---|---|
+| 손끝만 자루에 얹힘 | `AxePivot` 위치. 너무 밀어 넣으면 손가락이 자루에 파묻힌다 |
+| 왼손이 자루를 감싸지 않음 | `LeftHandTarget` 위치 |
+| 등에 멘 도끼가 머리나 몸을 뚫음 | `PlayerAnimationController`의 `Use Axe Stow Pose`를 켜고 `Axe Stow Position/Rotation`(가슴뼈 기준 `AxePivot` 위치) |
+| 등 뒤로 넘기거나 꺼내는 동안 머리를 뚫음 | `Axe Handoff Hand Offset`(몸 기준 오른쪽/위/앞, m). 뒤로 미는 것이 가장 효과적이다 |
+
+- 사용자가 도끼 스킨 안의 메시 기준으로 값을 주면(예: Position -0.33, 0.322, 0.011) 스킨 프리팹을 고치지 않는다. 스킨의 기존 값(-0.323, 0.349, 0.027 / 336.6, 257.1, 61.5)과의 차이를 `AxePivot`에 옮겨 적용한다. 스킨 프리팹과 공용 코드는 모든 캐릭터에 영향을 준다.
+- 손은 가까이서 여러 각도로 본다. 전신 이미지로는 손끝만 닿은 것과 쥔 것이 구분되지 않는다.
+- 등 위치는 손을 놓는 순간의 도끼 위치와 최대한 같게 잡는다. 멀면 손을 놓자마자 도끼가 혼자 미끄러져 내려가 어색하다. 머리를 뚫으면 등 위치를 멀리 옮기지 말고 `Axe Handoff Hand Offset`으로 손을 더 뒤로 넘긴 뒤, 남는 몇 cm만 등 위치로 보정한다(`swan_knight`는 손 18cm, 남는 이동 1.5cm).
+- 등 위치는 정지 자세만 보지 말고, 기도와 눕기 이모트, 그리고 넘기는 동작(Disarm, Equip)의 중간 프레임에서 도끼가 머리를 지나는지 확인한다. `Preview_axe.png`에는 중간 프레임이 없다.
+
+## 5. 이모트 재생 검사
 
 ```csharp
 return string.Join("\n", QARegressionChecks.Emotes());
@@ -69,7 +117,7 @@ return string.Join("\n", QARegressionChecks.Emotes());
 
 새 이모트를 만드는 작업은 `add-emote` 스킬을 쓴다.
 
-## 5. 등록
+## 6. 등록
 
 확인을 마친 뒤에만 실행한다. 두 번째 인자는 "이미지를 직접 봤다"는 뜻이다.
 
@@ -77,18 +125,18 @@ return string.Join("\n", QARegressionChecks.Emotes());
 return CharacterOnboarding.Register("Assets/CharacterOnboarding/blue_knight/report.json", true);
 ```
 
-## 6. 상점과 로비 확인
+## 7. 상점과 로비 확인
 
 플레이 모드에서 상점의 캐릭터 탭을 열어 카드의 아이콘과 이름을 본다. 가격은 서버에 등록하기 전까지 나오지 않는 것이 정상이다.
 아직 보유하지 않은 캐릭터는 장착할 수 없다. 로비 모습은 로비 프리팹이 참조되어 있는지로 확인하고, 세이브나 보유 목록을 조작해서 확인하지 않는다.
 
 `git status`로 바뀐 파일이 `Assets/CharacterOnboarding/<id>/`, 두 프리팹, `CharacterSkinCatalogSO.asset`(각 .meta 포함)뿐인지 본다.
 
-## 7. 사용자에게 알릴 것
+## 8. 사용자에게 알릴 것
 
 - 캐릭터 ID와 만든 프리팹, 확인한 것과 확인하지 못한 것
 - `remote-config-entry.json`의 내용. Remote Config `SKIN_CATALOG`에 **기존 항목을 유지한 채 추가**하고, 게임이 접속하는 환경에 게시해야 한다. 통화는 `coins`, 가격은 따옴표 없는 정수다. 서버의 `PurchaseSkin`은 카탈로그의 ID를 모두 처리하므로 수정하지 않는다
-- 직접 해 볼 것: 실제 구매와 장착, 로비 표시, 2인 매치에서 상대에게 보이는 모습, 자기 시점에서 몸이 가려지는지, 도끼 타격과 왼손 위치, 이모트 때 도끼가 등에 붙는지
+- 직접 해 볼 것: 실제 구매와 장착, 로비 표시, 2인 매치에서 상대에게 보이는 모습, 자기 시점에서 몸이 가려지는지, 도끼 타격과 왼손 위치, 이모트 때 도끼가 등에 붙는지, 도끼 강화와 저주 효과의 위치
 
 UGS 게시, 실제 구매, 커밋은 사용자가 요청하지 않으면 하지 않는다.
 
@@ -105,6 +153,8 @@ UGS 게시, 실제 구매, 커밋은 사용자가 요청하지 않으면 하지 
 | `Humanoid mapping failed` | 리깅이 안 됐거나 필수 뼈가 매핑되지 않음. FBX 원본을 고쳐야 한다 |
 | `no base texture` 경고 | 텍스처가 FBX 옆에 없음. 단색이 의도된 것인지 사용자에게 확인한다 |
 | `Prefab dependencies changed` | 미리보기 이후 프리팹, 재질, 이모트가 바뀜. `RefreshPreviews` 후 다시 본다 |
+| `Left hand misses the axe handle` 경고, 도끼가 손을 벗어나거나 등에서 튀어나옴 | 오른손 뼈 축이 다름. 4번대로 `AxePivot`을 맞춘다 |
+| `... must be children of the axe pivot` | `LeftHandTarget`, `EffectTarget`, `AxeVisualRoot`가 `AxePivot` 밖으로 옮겨짐. `Player1`과 같은 구조로 되돌린다 |
 | `Emote catalog: ...` | 캐릭터가 아니라 이모트 카탈로그의 오류. `add-emote`로 해결한다 |
 | `ID already belongs` / `already exists` | 이미 쓰는 ID. 다른 ID를 쓴다 |
 | 로비에 기본 캐릭터가 나옴 | SO의 `lobbyPrefab`이 비어 있음 |

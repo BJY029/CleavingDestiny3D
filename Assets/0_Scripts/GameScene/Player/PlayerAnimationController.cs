@@ -333,6 +333,8 @@ public partial class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
     {
         if (animator == null) return;
 
+        ApplyAxeHandoffHandOffset();
+
         float handBlend = UpdateEmoteHandIKBlend();
         float handWeight = enableIK ? leftHandWeight * handBlend : 0f;
         if (leftHandTarget != null && handWeight > 0f)

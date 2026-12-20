@@ -16,6 +16,7 @@ public static class CharacterOnboarding
     public const string Catalog = "Assets/4_ScriptableObjects/ShopItems/CharacterSkins/CharacterSkinCatalogSO.asset";
     private const string Production = "Assets/CharacterOnboarding";
     private const string Verification = "Assets/CharacterOnboardingVerification";
+    private const string GripWarning = "Left hand misses the axe handle";
     private const string LobbyFolder = "Assets/3_Prefabs/LobbyDisplay/Characters";
     // Existing lobby characters share this animator and the same feet/center placement.
     private const string LobbyReference = LobbyFolder + "/character_basic.prefab";
@@ -104,6 +105,7 @@ public static class CharacterOnboarding
                 throw new InvalidOperationException("Humanoid mapping failed. Supply a rigged FBX with valid required bones; no automatic rigging is performed.");
             report.checks.Add("Humanoid avatar valid");
             BuildPrefab(report, model);
+            report.checks.Add("Axe pivot aligned to the template grip: local rotation " + CharacterAxeGrip.Align(prefab).ToString("F1"));
             ValidatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(prefab));
             report.checks.Add("Player, Photon, animation, socket, effect and body references valid");
             BuildLobbyPrefab(report, model);
@@ -544,6 +546,7 @@ public static class CharacterOnboarding
         var emoteErrors = ((EmoteCatalogSO)new SerializedObject(anim).FindProperty("emoteCatalog").objectReferenceValue).CollectErrors();
         if (emoteErrors.Count > 0) throw new InvalidOperationException("Emote catalog: " + string.Join(" / ", emoteErrors));
         foreach (var field in new[] { "head", "body", "foot", "rightHand", "leftHand", "axe" }) if (Ref(fx, field) == null) throw new InvalidOperationException("Missing effect anchor " + field);
+        CharacterAxeGrip.Validate(p);
     }
     private static void RenderPreviews(Report r)
     {
@@ -558,7 +561,12 @@ public static class CharacterOnboarding
             Render(r, clip, path); r.previews.Add(path);
         }
         r.previews.Add(RenderEmoteSheet(r));
-        if (r.previews.Count < 4) throw new InvalidOperationException("Idle, movement, hit and emote previews are required. Resolve clip selection before registration.");
+        string axeSheet = r.folder + "/Preview_axe.png";
+        float gap = CharacterAxeGrip.RenderSheet(r.prefabPath, axeSheet); r.previews.Add(axeSheet);
+        r.warnings.RemoveAll(w => w.StartsWith(GripWarning));
+        // Characters with a good grip measure 0 to 0.024 m.
+        if (gap > 0.05f) r.warnings.Add(GripWarning + " by " + gap.ToString("F3") + " m in idle. Fix the AxePivot rotation, then refresh previews.");
+        if (r.previews.Count < 5) throw new InvalidOperationException("Idle, movement, hit, emote and axe previews are required. Resolve clip selection before registration.");
     }
     private static void Render(Report r, AnimationClip clip, string path)
     {

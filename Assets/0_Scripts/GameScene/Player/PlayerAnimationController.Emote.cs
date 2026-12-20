@@ -7,6 +7,13 @@ public partial class PlayerAnimationController
 {
     [Header("Emote Settings")]
     [SerializeField] private EmoteCatalogSO emoteCatalog;
+    [Tooltip("켜면 이모트 중 도끼를 아래 위치로 옮긴다. 끄면 손을 놓은 순간의 위치에 고정한다.")]
+    [SerializeField] private bool useAxeStowPose;
+    [Tooltip("등에 멘 도끼(AxePivot)의 위치와 회전. 가슴뼈(UpperChest, 없으면 Chest) 기준. 손을 놓는 위치에서 멀면 도끼가 미끄러져 보인다.")]
+    [SerializeField] private Vector3 axeStowPosition;
+    [SerializeField] private Vector3 axeStowRotation;
+    [Tooltip("도끼를 등 뒤로 넘기거나 꺼낼 때 오른손을 밀어내는 거리(m). 몸 기준 오른쪽/위/앞. 도끼가 머리를 뚫는 캐릭터에만 쓴다.")]
+    [SerializeField] private Vector3 axeHandoffHandOffset;
 
     // Emote 서브 스테이트 머신에 들어 있는 교체용 클립 이름
     public const string IntroSlotName = "EmoteSlot_Intro";
@@ -24,6 +31,9 @@ public partial class PlayerAnimationController
     private static readonly int EquipEmoteTag = Animator.StringToHash("EmoteEquip");
     // Both shoulder clips bring the right hand behind the shoulder around frame 25 of 50.
     private const float AxeHandoffTime = 0.5f;
+    // 손에서 등 위치로(또는 반대로) 옮기는 시간(초)과, 다시 잡기 전에 손 위치로 되돌리기 시작하는 시점
+    private const float AxeStowBlendDuration = 0.3f;
+    private const float AxeStowReturnTime = 0.3f;
 
     private readonly List<KeyValuePair<AnimationClip, AnimationClip>> emoteClips = new(3);
     private AnimatorOverrideController emoteOverride;
@@ -41,6 +51,8 @@ public partial class PlayerAnimationController
     private Transform axeStowParent;
     private Pose axeGripPose;
     private Vector3 axeGripScale;
+    private Pose axeReleasePose;
+    private float axeStowBlend;
     private bool axeStowed;
     private float emoteHandIKBlend = 1f;
 
@@ -260,11 +272,23 @@ public partial class PlayerAnimationController
         {
             // Preserve the axe pose on the frame the right hand lets go.
             axeTransform.SetParent(axeStowParent, true);
+            axeReleasePose = new Pose(axeTransform.localPosition, axeTransform.localRotation);
+            axeStowBlend = 0f;
             axeStowed = true;
         }
         else if (!shouldStow)
         {
             RestoreAxeGrip();
+        }
+
+        if (axeStowed && useAxeStowPose)
+        {
+            bool returning = tag == EquipEmoteTag && state.normalizedTime >= AxeStowReturnTime;
+            axeStowBlend = Mathf.MoveTowards(axeStowBlend, returning ? 0f : 1f, Time.deltaTime / AxeStowBlendDuration);
+            float blend = Mathf.SmoothStep(0f, 1f, axeStowBlend);
+            axeTransform.SetLocalPositionAndRotation(
+                Vector3.Lerp(axeReleasePose.position, axeStowPosition, blend),
+                Quaternion.Slerp(axeReleasePose.rotation, Quaternion.Euler(axeStowRotation), blend));
         }
     }
 
@@ -292,6 +316,30 @@ public partial class PlayerAnimationController
         axeTransform.SetLocalPositionAndRotation(axeGripPose.position, axeGripPose.rotation);
         axeTransform.localScale = axeGripScale;
         axeStowed = false;
+    }
+
+    // 손이 머리 옆을 지나는 동안에만 오른손을 도끼와 함께 바깥으로 옮긴다.
+    private void ApplyAxeHandoffHandOffset()
+    {
+        float weight = 0f;
+        if (axeHandoffHandOffset != Vector3.zero && !emoteInterrupted)
+        {
+            AnimatorStateInfo state = GetEmoteState();
+            float time = state.normalizedTime;
+            if (state.tagHash == DisarmEmoteTag)
+                weight = Mathf.InverseLerp(0.1f, 0.25f, time) * Mathf.InverseLerp(0.75f, 0.58f, time);
+            else if (state.tagHash == EquipEmoteTag)
+                weight = Mathf.InverseLerp(0.25f, 0.38f, time) * Mathf.InverseLerp(0.9f, 0.76f, time);
+            weight = Mathf.SmoothStep(0f, 1f, weight);
+        }
+
+        animator.SetIKPositionWeight(AvatarIKGoal.RightHand, weight);
+        animator.SetIKRotationWeight(AvatarIKGoal.RightHand, weight);
+        if (weight <= 0f) return;
+
+        animator.SetIKPosition(AvatarIKGoal.RightHand,
+            animator.GetIKPosition(AvatarIKGoal.RightHand) + animator.bodyRotation * axeHandoffHandOffset);
+        animator.SetIKRotation(AvatarIKGoal.RightHand, animator.GetIKRotation(AvatarIKGoal.RightHand));
     }
 
     private float UpdateEmoteHandIKBlend()
