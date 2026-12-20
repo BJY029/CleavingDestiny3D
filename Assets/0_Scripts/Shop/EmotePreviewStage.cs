@@ -11,7 +11,7 @@ public class EmotePreviewStage : MonoBehaviour
     private const int FramingSamples = 12;
     private const float FramingPadding = 0.22f;
 
-    [SerializeField] private CharacterSkinSO defaultCharacter;
+    [SerializeField] private CharacterSkinCatalogSO characterCatalog;
     [SerializeField] private Camera previewCamera;
     [SerializeField] private Transform characterRoot;
     [Tooltip("카메라와 같은 방향을 바라보는 조명 묶음")]
@@ -37,8 +37,10 @@ public class EmotePreviewStage : MonoBehaviour
     private float stepTime;
     private EmoteSO current;
 
-    // 장착 중인 캐릭터로 보여 주려면 이 값만 바꾸면 된다. 구도는 캐릭터에 맞춰 다시 계산된다.
-    private CharacterSkinSO PreviewCharacter => defaultCharacter;
+    // 장착 중인 캐릭터. 장착 정보가 없거나 전시 프리팹이 없으면 기본 캐릭터를 쓴다.
+    private GameObject PreviewPrefab =>
+        characterCatalog.TryGetSkin(PlayerProfile.EquippedCharacterSkinId, out var skin) && skin.LobbyPrefab != null
+            ? skin.LobbyPrefab : characterCatalog.DefaultSkin.LobbyPrefab;
 
     private void Awake() => Stop();
 
@@ -61,7 +63,7 @@ public class EmotePreviewStage : MonoBehaviour
         }
 
         characterRoot.gameObject.SetActive(true);
-        PrepareCharacter(PreviewCharacter.LobbyPrefab);
+        PrepareCharacter(PreviewPrefab);
 
         current = emote;
         sequence.Clear();
