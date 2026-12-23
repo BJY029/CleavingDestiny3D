@@ -90,7 +90,8 @@ public static class StatusBehaviours
 
                 if (!dmg.isBasicAttack) return;
 
-                int pick = ctx.Rng.Range(0, 2);
+                //미리보기는 난수를 소모하지 않고 최악값(최대 데미지)을 사용한다.
+                int pick = isPreview ? 1 : ctx.Rng.Range(0, 2);
 
                 int value = (pick == 0) ? st.spec.randMin : st.spec.randMax;
 
@@ -154,7 +155,7 @@ public static class StatusBehaviours
                 float delta = st.spec.convertRate;
                 dmg.convertRateDelta += delta;
 
-                st.remainingTurns = 0;
+                if (!isPreview) st.remainingTurns = 0;
 
                 ctx.Log?.Invoke($"[Curse] convertRateDelta {delta} applied to attacker={dmg.attackerNum}");
                 break;

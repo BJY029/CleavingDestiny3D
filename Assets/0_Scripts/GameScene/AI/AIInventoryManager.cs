@@ -12,10 +12,6 @@ public class AIInventoryManager : AILogicModule
     [Header("AI 아이템 사용 설정을 위한 점수표")]
     public AIItemScoreTableSO scoreTable;
 
-    [Header("스냅샷 생성을 위한 so")]
-    public PlayerSetting playerSetting;
-    public RoomSetting roomSetting;
-
     [Tooltip("아이템을 사용하기 위한 최소 점수 조건")]
     public float usageThreshold = 50f;
 
@@ -175,7 +171,7 @@ public class AIInventoryManager : AILogicModule
     //현재 기력 기준 기력 에산 계산
     public int CalcEnergyBudget(AIContext ctx)
     {
-        int remainTurns = roomSetting.maxWave - ctx.curWaveCnt;
+        int remainTurns = Mathf.Max(1, roomSetting.maxWave - ctx.curWaveCnt);
 
         if (IsEmergency(ctx)) return ctx.curEnergy;
 
@@ -193,132 +189,69 @@ public class AIInventoryManager : AILogicModule
             || oppVillageHPRatio <= scoreTable.EmgVillageHPRatio);
     }
 
-    //곡선 평가 로직을 통해 각 상황에 맞게 아이템에 점수 부여
-    //수정 시 EvaultateSacrificeItem() 함께 수정
+    //이번 턴에 아이템을 사용할 때의 효용 점수
     public float EvaluateUtilityCurves(ItemSO item, AIContext ctx)
     {
-        float curveScore = 0f;
-        float villageHPRatio = ctx.curVillageHP / playerSetting.villageHP;
-        float treeHPRatio = ctx.curTreeHP / roomSetting.treeHP;
+        if (AIItemEvaluator.IsUnimplemented(item)) return 0f;
 
-        if (item.type == ItemType.Heal)
-        {
-            if (item.target == ItemTarget.SelfVillage)
-            {
-                float deficit = 1.0f - villageHPRatio;
-                curveScore += scoreTable.defVillageMaxScore * Mathf.Pow(deficit, 2f);
-            }
-            else if (item.target == ItemTarget.Tree)
-            {
-                float deficit = 1.0f - treeHPRatio;
-                curveScore += scoreTable.healTreeMaxScore * Mathf.Pow(deficit, 2f);
-            }
-            else
-            {
-                //기력 회복주 아이템
-                if (item.itemId == "3002")
-                {
-                    int avg = GetInvItemCostAvg(ctx.curInvStr, ctx.curInvCap);
-                    if (avg < ctx.curEnergy + 3)
-                        curveScore += scoreTable.healEnergyScore;
-                }
-                //TODO : 기력 이월 아이템 제작 시 해당 코드 또한 별도 적용
-                //if(item.itemId == "3003")
-            }
-        }
-        else if (item.type == ItemType.Defence)
-        {
-            if (item.target == ItemTarget.SelfVillage)
-            {
-                //희생 아이템
-                if (item.itemId == "2002")
-                {
-                    curveScore += CalcSacrificeItemScore(ctx);
-                }
-                else
-                {
-                    float deficit_1 = 1.0f - villageHPRatio;
-                    float barrier_toxic_Ratio = ctx.curVillageBarrier / ctx.curTreeToxicDmg;
-                    float deficit_2 = 1.0f - barrier_toxic_Ratio;
-                    float deficit = (deficit_1 + deficit_2) / 2.0f;
+        AIAttackState attack = ctx.attack;
 
-                    curveScore += scoreTable.defVillageMaxScore * Mathf.Pow(deficit, 2f);
-                }
-            }
-            else if (item.target == ItemTarget.Tree)
-            {
-                float deficit = 1.0f - treeHPRatio;
-                curveScore += scoreTable.healTreeMaxScore * Mathf.Pow(deficit, 2f);
-            }
-        }
-        else if (item.type == ItemType.Damage && item.target == ItemTarget.Tree)
+        //공격 데미지 배수 아이템 : 이미 적용된 배수와 함께 판단해, 강화와 감소를 같이 사용하지 않는다.
+        if (AIItemEvaluator.TryGetAttackMultiplier(item, out float multiplier))
         {
-            curveScore += scoreTable.dmgTreeMaxScore * Mathf.Pow(treeHPRatio, 2f);
+            return multiplier < 1f
+                ? AICombatMath.ScoreRescue(attack, multiplier, 0f, scoreTable.rescueScore, scoreTable.rescuePartialScore)
+                : AICombatMath.ScoreBoost(attack, multiplier, scoreTable.dmgTreeMaxScore
+                    * Mathf.Pow(ctx.curTreeHP / roomSetting.treeHP, 2f));
         }
 
-        //test
-        //if (item.itemId == "2002") curveScore += 100000;
-        return curveScore;
+        //나무 회복 아이템
+        float treeHeal = AIItemEvaluator.GetTreeHeal(item);
+        if (treeHeal > 0f)
+        {
+            float rescue = AICombatMath.ScoreRescue(attack, 1f, treeHeal, scoreTable.rescueScore, scoreTable.rescuePartialScore);
+            if (rescue > 0f) return rescue;
+
+            //마을 체력을 소모한 뒤 오늘 밤을 버틸 수 없으면 사용하지 않는다.
+            float cost = AIItemEvaluator.GetVillageCost(item);
+            float expectedNightDamage = Mathf.Max(0f, ctx.curTreeToxicDmg - ctx.TotalDefence);
+            if (cost > 0f && ctx.curVillageHP - cost <= expectedNightDamage) return 0f;
+        }
+
+        StatusSpec status = AIItemEvaluator.FindStatus(item, "GIM_TAUNT");
+        if (status != null)
+            return AICombatMath.ScoreFinisher(attack, ctx.oppMinAtk, status.multiplier, 0f, scoreTable.killCatchBonus);
+
+        status = AIItemEvaluator.FindStatus(item, "DMG_TERMITE");
+        if (status != null)
+        {
+            //마지막 웨이브에서는 상대 턴이 오기 전에 사라질 수 있다.
+            if (ctx.curWaveCnt >= ctx.maxWaveCnt - 1) return 0f;
+            return AICombatMath.ScoreFinisher(attack, ctx.oppMinAtk, 1f, (status.randMin + status.randMax) * 0.5f,
+                scoreTable.killCatchBonus * 0.5f);
+        }
+
+        //기력 이월 : 하루의 마지막 턴에, 다른 아이템을 쓰고 남은 기력이 있을 때만 사용
+        if (AIItemEvaluator.FindStatus(item, "REC_RESERVE") != null)
+        {
+            if (ctx.curWaveCnt < ctx.maxWaveCnt - 1) return 0f;
+            int gain = AICombatMath.CarryOverGain(ctx.curEnergy - item.itemCost, ctx.curEnergyIncome, ctx.curMaxEnergy);
+            return gain >= 2 ? usageThreshold + gain : 0f;
+        }
+
+        //은빛 가호 : 데미지를 줄인 턴에는 전환할 데미지가 적다.
+        if (AIItemEvaluator.FindStatus(item, "DEF_SILVER") != null && attack.multiplier < 1f) return 0f;
+
+        //희생 아이템
+        if (item.itemId == "2002") return CalcSacrificeItemScore(ctx);
+
+        return HoldValue(item, ctx);
     }
 
-    //희생 아이템 계산 전용 함수
-    private float EvaluateSacrificeItem(ItemSO item, AIContext ctx)
+    private float HoldValue(ItemSO item, AIContext ctx)
     {
-        float curveScore = 0f;
-        float villageHPRatio = ctx.curVillageHP / playerSetting.villageHP;
-        float treeHPRatio = ctx.curTreeHP / roomSetting.treeHP;
-
-        if (item.type == ItemType.Heal)
-        {
-            if (item.target == ItemTarget.SelfVillage)
-            {
-                float deficit = 1.0f - villageHPRatio;
-                curveScore += scoreTable.defVillageMaxScore * Mathf.Pow(deficit, 2f);
-            }
-            else if (item.target == ItemTarget.Tree)
-            {
-                float deficit = 1.0f - treeHPRatio;
-                curveScore += scoreTable.healTreeMaxScore * Mathf.Pow(deficit, 2f);
-            }
-            else
-            {
-                //기력 회복주 아이템
-                if (item.itemId == "3002")
-                {
-                    int avg = GetInvItemCostAvg(ctx.curInvStr, ctx.curInvCap);
-                    if (avg < ctx.curEnergy + 3)
-                        curveScore += scoreTable.healEnergyScore;
-                }
-                //TODO : 기력 이월 아이템 제작 시 해당 코드 또한 별도 적용
-                //if(item.itemId == "3003")
-            }
-        }
-        else if (item.type == ItemType.Defence)
-        {
-            if (item.target == ItemTarget.SelfVillage)
-            {
-                //희생 아이템에 대해서 별도로 처리하지 않음
-                float deficit_1 = 1.0f - villageHPRatio;
-                float barrier_toxic_Ratio = ctx.curVillageBarrier / ctx.curTreeToxicDmg;
-                float deficit_2 = 1.0f - barrier_toxic_Ratio;
-                float deficit = (deficit_1 + deficit_2) / 2.0f;
-
-                curveScore += scoreTable.defVillageMaxScore * Mathf.Pow(deficit, 2f);
-            }
-            else if (item.target == ItemTarget.Tree)
-            {
-                float deficit = 1.0f - treeHPRatio;
-                curveScore += scoreTable.healTreeMaxScore * Mathf.Pow(deficit, 2f);
-            }
-        }
-        else if (item.type == ItemType.Damage && item.target == ItemTarget.Tree)
-        {
-            curveScore += scoreTable.dmgTreeMaxScore * Mathf.Pow(treeHPRatio, 2f);
-        }
-
-        return curveScore;
+        return AIItemEvaluator.HoldValue(item, ctx, scoreTable, playerSetting, roomSetting);
     }
-
 
     public float EvaluateGimmicks(ItemSO item, AIContext ctx)
     {
@@ -328,6 +261,8 @@ public class AIInventoryManager : AILogicModule
         float treeHPRatio = ctx.curTreeHP / roomSetting.treeHP;
 
         if (item.type != ItemType.Gimmick) return gimmickScore;
+        //EvaluateUtilityCurves()에서 평가하는 아이템
+        if (AIItemEvaluator.FindStatus(item, "DMG_TERMITE") != null) return gimmickScore;
 
         if (HasTag(item, TagMask.Positive) && ItemHandlingSystem.instance.HasDebuff(brain.MyActorNum))
         {
@@ -358,6 +293,10 @@ public class AIInventoryManager : AILogicModule
             float totalComfort = villageComfort * treeComfort;
 
             float totalScore = scoreTable.gimmicBonus * totalComfort;
+
+            StatusSpec blind = AIItemEvaluator.FindStatus(item, "DMG_BLIND");
+            if (blind != null)
+                totalScore = AICombatMath.ScoreBlind(ctx.attack, blind.randMin, blind.randMax, totalScore, scoreTable.blindGambleScore);
 
             gimmickScore += totalScore;
         }
@@ -390,7 +329,7 @@ public class AIInventoryManager : AILogicModule
 #if UNITY_EDITOR
             if (AIQAActionControl.ShouldReserveItem(item.itemId, slot.uniqueId)) continue;
 #endif
-            float utility = EvaluateSacrificeItem(item, context);
+            float utility = HoldValue(item, context);
 
             if (utility < lowerUtility)
             {
@@ -435,12 +374,6 @@ public class AIInventoryManager : AILogicModule
             ItemClass.Legendary => roomSetting.legendary_reduction_rate,
             _ => 0.0f
         };
-    }
-
-    private int GetInvItemCostAvg(string Inv, int Cap)
-    {
-        var inv = ItemInfoSerializer.Decode(Inv, Cap);
-        return ItemInfoSerializer.GetItemCostAvg(inv);
     }
 
     private float EvaluateDispelItem(ItemSO item, AIContext ctx)
@@ -596,7 +529,7 @@ public class AIInventoryManager : AILogicModule
                     if (AIQAActionControl.ShouldReserveItem(slot.itemID, slot.uniqueId)) continue;
                     ItemSO candidate = ItemDB.Instance.Get(slot.itemID);
                     if (candidate == null) continue;
-                    float score = EvaluateSacrificeItem(candidate, context);
+                    float score = HoldValue(candidate, context);
                     if (score < lowest) { lowest = score; sacrificeUid = slot.uniqueId; }
                 }
             }

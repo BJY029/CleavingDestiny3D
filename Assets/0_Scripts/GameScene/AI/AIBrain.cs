@@ -13,6 +13,8 @@ public struct AIContext
     public float curVillageHP;
     public float curOppVillageHp;
     public float curVillageBarrier;
+    //마을 방벽 건물로 얻은 기본 방어력
+    public float curBarrierArmor;
 
     public int curInvCap;
     public string curInvStr;
@@ -24,12 +26,23 @@ public struct AIContext
     public int LockpickCnt;
     public int MyLockCnt;
     public int OppLockCnt;
+
+    public int curEnergyIncome;
+    public int oppMinAtk;
+    public AIAttackState attack;
+
+    //밤 피해를 막는 총 방어력
+    public float TotalDefence => curVillageBarrier + curBarrierArmor;
 }
 
 //각 AI 모듈이 상속받을 기본 클래스
 public abstract class AILogicModule : MonoBehaviour
 {
     protected AIBrain brain;
+
+    //날씨 테마에 따라 교체되는 현재 경기의 설정값
+    protected PlayerSetting playerSetting => GameManager.Instance.playerDefaultSetting;
+    protected RoomSetting roomSetting => GameManager.Instance.roomDefaultSetting;
 
     public virtual void Initialize(AIBrain brain)
     {
@@ -120,20 +133,52 @@ public class AIBrain : MonoBehaviourPunCallbacks
         context.curOppInvStr = GetValue<string>(props, ItemPropKeys.INV(PhotonNetwork.LocalPlayer.ActorNumber));
         context.maxWaveCnt = GetValue<int>(props, RoomPropKeys.MaxWaveCnt);
         context.curWaveCnt = GetValue<int>(props, RoomPropKeys.CurrentWave);
-        context.curTreeToxicDmg = GetValue<float>(props, RoomPropKeys.TreeAtkPow);
         context.LockpickCnt = GetValue<int>(props, ItemPropKeys.LOCKPICK(aiNum));
         context.MyLockCnt = GetValue<int>(props, ItemPropKeys.LOCKCNT(aiNum));
 
         string attachedKey = $"_{aiNum}";
         context.curVillageHP = GetValue<float>(props, PlayerPropKeys.VillageHP + attachedKey);
         context.curVillageBarrier = GetValue<float>(props, PlayerPropKeys.VillageBarrier + attachedKey);
+        context.curBarrierArmor = GetValue<float>(props, PlayerPropKeys.BarrierArmor + attachedKey);
+        //날짜별 증가량과 희생 아이템 등의 피해 감소를 반영한, 오늘 밤 실제로 들어올 데미지
+        context.curTreeToxicDmg = TreeStatus.Instance.getTreeAtkPow()
+            * GetValue<float>(props, PlayerPropKeys.TreeAtkMulti + attachedKey);
         context.curEnergy = GetValue<int>(props, PlayerPropKeys.Energy + attachedKey);
         context.curMaxEnergy = GetValue<int>(props, PlayerPropKeys.MaxEnergy + attachedKey);
+        context.curEnergyIncome = GetValue<int>(props, PlayerPropKeys.EnergyIncome + attachedKey);
 
         int OppActNum = PhotonNetwork.LocalPlayer.ActorNumber;
         context.curOppVillageHp = PhotonPropertyHelper.GetPlayerProp<float>(OppActNum, PlayerPropKeys.VillageHP);
         context.OppLockCnt = GetValue<int>(props, ItemPropKeys.LOCKCNT(OppActNum));
+        context.oppMinAtk = PhotonPropertyHelper.GetPlayerProp<int>(OppActNum, PlayerPropKeys.MinAtkPow);
+
+        var (multiplier, overrideDamage, conversionRate) = PreviewAttack(aiNum);
+        context.attack = new AIAttackState
+        {
+            treeHP = context.curTreeHP,
+            minAtk = GetValue<int>(props, PlayerPropKeys.MinAtkPow + attachedKey),
+            maxAtk = GetValue<int>(props, PlayerPropKeys.MaxAtkPow + attachedKey),
+            multiplier = multiplier,
+            overrideDamage = Mathf.RoundToInt(overrideDamage),
+            conversionRate = conversionRate,
+            incomingDamage = context.curTreeToxicDmg,
+            defence = context.TotalDefence,
+            remainingAttacks = Mathf.Max(1, context.maxWaveCnt - context.curWaveCnt)
+        };
         return context;
+    }
+
+    //현재 적용된 상태들을 소모하지 않고 이번 공격의 배수/덮어쓰기/전환율을 조회한다.
+    private (float multiplier, float overrideDamage, float conversionRate) PreviewAttack(int aiNum)
+    {
+        var ctx = new EffectContext(ItemHandlingSystem.instance._rng, null);
+        var dmg = new DamagePacket
+        {
+            attackerNum = aiNum,
+            isBasicAttack = true,
+            baseDamage = 1
+        };
+        return ItemHandlingSystem.instance._damageResolver.ResolveRatio(dmg, ctx);
     }
 
     public override void OnRoomPropertiesUpdate(ExitGames.Client.Photon.Hashtable Changed)

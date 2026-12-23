@@ -235,9 +235,12 @@ public class AIVillageUpgrader : AILogicModule
 
             case VillageType.Barrier:
                 // 방벽: 생존을 위한 최후의 수단.
-                float villageHpRatio = Mathf.Clamp01(context.curVillageHP / 100f);
+                float villageHpRatio = Mathf.Clamp01(context.curVillageHP / playerSetting.villageHP);
                 if (villageHpRatio < 0.5f) score += (1.0f - villageHpRatio) * 150f;
-                if (context.curTreeToxicDmg > 15) score += 50f;
+                // 나무 공격은 마을 페이즈가 끝난 뒤에 들어오므로, 지금 올린 방벽이 오늘 밤부터 적용된다.
+                float expectedNightDamage = Mathf.Max(0f, context.curTreeToxicDmg - context.TotalDefence);
+                if (expectedNightDamage > 0f) score += 50f;
+                if (expectedNightDamage >= context.curVillageHP) score += 200f;
                 break;
 
             case VillageType.Shop:

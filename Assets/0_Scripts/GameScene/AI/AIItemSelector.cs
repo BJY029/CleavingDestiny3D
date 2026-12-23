@@ -11,8 +11,6 @@ using UnityEngine.InputSystem;
 public class AIItemSelector : AILogicModule
 {
     public AIItemScoreTableSO scoreTable;
-    public PlayerSetting playerSetting;
-    public RoomSetting roomSetting;
 
     public int AIThinkDelay_ms = 3000;
 
@@ -127,7 +125,7 @@ public class AIItemSelector : AILogicModule
 
         score += GetClassBaseScore(item.itemClass);
 
-        score += EvaluateUtilityCurves(item, ctx);
+        score += AIItemEvaluator.HoldValue(item, ctx, scoreTable, playerSetting, roomSetting);
 
         score += EvaluateGimmicks(item, ctx);
 
@@ -152,6 +150,7 @@ public class AIItemSelector : AILogicModule
     private float EvaluateConstraints(ItemSO item, AIContext ctx)
     {
         float penalty = 0f;
+        if (AIItemEvaluator.IsUnimplemented(item)) penalty += scoreTable.impossibleCostPenalty;
         if (item.itemCost > ctx.curMaxEnergy) penalty += scoreTable.impossibleCostPenalty;
         else if (item.itemCost > ctx.curEnergy) penalty += scoreTable.lackEnergyPenalty;
 
@@ -175,64 +174,6 @@ public class AIItemSelector : AILogicModule
             _ => 0f
         };
     }
-
-    //곡선 평가 로직을 통해 각 상황에 맞게 아이템에 점수 부여
-    private float EvaluateUtilityCurves(ItemSO item, AIContext ctx)
-    {
-        float curveScore = 0f;
-        float villageHPRatio = ctx.curVillageHP / playerSetting.villageHP;
-        float treeHPRatio = ctx.curTreeHP / roomSetting.treeHP;
-
-        if (item.type == ItemType.Heal)
-        {
-            if (item.target == ItemTarget.SelfVillage)
-            {
-                float deficit = 1.0f - villageHPRatio;
-                curveScore += scoreTable.defVillageMaxScore * Mathf.Pow(deficit, 2f);
-            }
-            else if (item.target == ItemTarget.Tree)
-            {
-                float deficit = 1.0f - treeHPRatio;
-                curveScore += scoreTable.healTreeMaxScore * Mathf.Pow(deficit, 2f);
-            }
-            else
-            {
-                //기력 회복주 아이템
-                if (item.itemId == "3002")
-                {
-                    int avg = GetInvItemCostAvg(ctx.curInvStr, ctx.curInvCap);
-                    if (avg < ctx.curEnergy + 3)
-                        curveScore += scoreTable.healEnergyScore;
-                }
-                //TODO : 기력 이월 아이템 제작 시 해당 코드 또한 별도 적용
-                //if(item.itemId == "3003")
-            }
-        }
-        else if (item.type == ItemType.Defence)
-        {
-            if (item.target == ItemTarget.SelfVillage)
-            {
-                float deficit_1 = 1.0f - villageHPRatio;
-                float barrier_toxic_Ratio = ctx.curVillageBarrier / ctx.curTreeToxicDmg;
-                float deficit_2 = 1.0f - barrier_toxic_Ratio;
-                float deficit = (deficit_1 + deficit_2) / 2.0f;
-                curveScore += scoreTable.defVillageMaxScore * Mathf.Pow(deficit, 2f);
-            }
-            else if (item.target == ItemTarget.Tree)
-            {
-                float deficit = 1.0f - treeHPRatio;
-                curveScore += scoreTable.healTreeMaxScore * Mathf.Pow(deficit, 2f);
-            }
-        }
-
-        else if (item.type == ItemType.Damage && item.target == ItemTarget.Tree)
-        {
-            curveScore += scoreTable.dmgTreeMaxScore * Mathf.Pow(treeHPRatio, 2f);
-        }
-
-        return curveScore;
-    }
-
 
     private float EvaluateGimmicks(ItemSO item, AIContext ctx)
     {
@@ -288,12 +229,6 @@ public class AIItemSelector : AILogicModule
         var inv = ItemInfoSerializer.Decode(Inv, Cap);
         int itemCnt = ItemInfoSerializer.GetItemCntInInv(inv);
         return Cap - itemCnt;
-    }
-
-    private int GetInvItemCostAvg(string Inv, int Cap)
-    {
-        var inv = ItemInfoSerializer.Decode(Inv, Cap);
-        return ItemInfoSerializer.GetItemCostAvg(inv);
     }
 
     private bool HasTag(ItemSO item, TagMask targetTag)

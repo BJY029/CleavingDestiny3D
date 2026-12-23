@@ -323,7 +323,7 @@ public class AIController : MonoBehaviour, IPlayerAction, IAnimNotify, IPunInsta
         //최적의 데미지 계산 및 반영
         damage = (IsItRandom) ?
             currentMinAtkDamage + Mathf.RoundToInt((currentMaxAtkDamage - currentMinAtkDamage) * (damageRatio / 100))
-            : Mathf.RoundToInt(aiBrain.TreeAttacker.SelectDamage());
+            : aiBrain.TreeAttacker.SelectDamage();
         //Hit 애니메이션 재생 
 
         attackCommitPending = true;

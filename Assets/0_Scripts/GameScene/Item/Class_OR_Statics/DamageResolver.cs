@@ -107,10 +107,12 @@ public class DamageResolver
             type = TriggerMask.OnDamageConvert,
             actorNum = dmg.attackerNum,
             payload = dmg
-        }, ctx);
+        }, ctx, isPreview: true);
 
+        //Resolve()와 동일한 전환율 계산
         float baseRate = ctx.GetBarrierConversionRate(dmg.attackerNum);
-        float rate = (dmg.convertRateOverride >= 0) ? dmg.convertRateOverride : baseRate + dmg.convertRateDelta;
+        baseRate = (dmg.convertRateOverride > 0) ? dmg.convertRateOverride : baseRate;
+        float rate = baseRate + dmg.convertRateDelta;
         rate = Mathf.Clamp01(rate);
 
         return (dmg.multiplier, dmg.overrideDamage, rate);

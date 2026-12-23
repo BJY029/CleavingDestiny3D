@@ -123,4 +123,25 @@ previewStatuses.Statuses.Clear();
 Check(PreviewMultiplier() == 1f, "no active modifiers resets preview to one");
 previewStatuses.Statuses.Add(AttackStatus("DMG_GREASED", 0f));
 Check(PreviewMultiplier() == 0f, "zero damage multiplier remains zero in preview");
+// AI attack preview must match the real attack and consume nothing.
+statuses.Statuses.Clear();
+statuses.Statuses.Add(new StatusInstance { ownerActorNum = 1, remainingTurns = 1, spec = new StatusSpec {
+    statusId = "DEF_SILVER", triggers = TriggerMask.OnDamageConvert, convertRate = 1f, priority = 390 } });
+statuses.Statuses.Add(new StatusInstance { ownerActorNum = 1, remainingTurns = 2, spec = new StatusSpec {
+    statusId = "GIM_CURSE", triggers = TriggerMask.OnDamageConvert, convertRate = -.15f, priority = 400 } });
+statuses.Statuses.Add(new StatusInstance { ownerActorNum = 1, remainingTurns = 1, spec = new StatusSpec {
+    statusId = "DMG_BLIND", triggers = TriggerMask.OnBeforeAttack, randMin = 20, randMax = 2000, priority = 20 } });
+DamagePacket AIAttack() => new() { attackerNum = 1, isBasicAttack = true, baseDamage = 1000 };
+var previewRng = new EffectContext(new DeterministicRng(7), null);
+var untouchedRng = new DeterministicRng(7);
+var ratio = resolver.ResolveRatio(AIAttack(), previewRng);
+for (int i = 0; i < 5; i++) resolver.ResolveRatio(AIAttack(), previewRng);
+Check(statuses.Statuses[1].remainingTurns == 2, "AI preview does not consume curse");
+Check(ratio.dmgOverrideDmg == 2000, "AI preview reports blind worst case");
+Check(previewRng.Rng.Range(0, 1000000) == untouchedRng.Range(0, 1000000), "AI preview does not advance RNG");
+var realAttack = AIAttack();
+resolver.Resolve(realAttack, previewRng);
+Check(Math.Abs(ratio.BarrierConvRate - .85f) < .0001f &&
+    Math.Abs(realAttack.convertedToBarrier - realAttack.finalDamage * ratio.BarrierConvRate) < .01f,
+    "AI preview conversion matches real attack");
 Console.WriteLine($"{passed} regression checks passed.");
