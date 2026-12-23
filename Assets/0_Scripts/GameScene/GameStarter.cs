@@ -139,6 +139,7 @@ public class GameStarter : MonoBehaviourPunCallbacks
         {
             if (applyThemeCor != null) StopCoroutine(applyThemeCor);
             applyThemeCor = StartCoroutine(ApplyThemeThenPhaseRoutine(phaseChanged));
+            ApplyThemeTreeProps();
 
             return;
         }
@@ -222,6 +223,20 @@ public class GameStarter : MonoBehaviourPunCallbacks
 
         GameManager.Instance.playerDefaultSetting = theme.PlayerData;
         GameManager.Instance.roomDefaultSetting = theme.RoomData;
+    }
+
+    //방 프로퍼티는 테마가 정해지기 전에 기본 설정으로 초기화되므로, 나무 수치는 테마가 정해진 뒤 다시 쓴다.
+    private void ApplyThemeTreeProps()
+    {
+        if (!PhotonNetwork.IsMasterClient || currentGameTheme == null || currentGameTheme.RoomData == null) return;
+
+        RoomSetting room = currentGameTheme.RoomData;
+        PhotonNetwork.CurrentRoom.SetCustomProperties(new ExitGames.Client.Photon.Hashtable
+        {
+            { RoomPropKeys.TreeHP, room.treeHP },
+            { RoomPropKeys.TreeMaxHP, room.treeHP },
+            { RoomPropKeys.TreeAtkPow, room.treeAtkPow },
+        });
     }
 
     private void ApplyWeatherTheme(GameThemeSO theme)
