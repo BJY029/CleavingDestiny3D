@@ -67,6 +67,8 @@ public class ItemSelectionController : MonoBehaviourPunCallbacks
         //인벤토리 슬롯 가져오기
         var invSlots = ItemInfoSerializer.Decode(invStr, capacity);
 
+        //이전에 제물을 고를 때의 목록이 남아 있으면 같은 아이템에서 예외가 난다.
+        Items.Clear();
         //각 인벤토리 슬롯 설정
         for (int i = 0; i < invSlots.Length; i++)
         {
