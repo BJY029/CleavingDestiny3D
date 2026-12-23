@@ -21,7 +21,7 @@ public class VillageBalanceData : ScriptableObject
     [Header("Mine (Gold Income)")]
     // 광산 보너스(L) = Base * L * (L + 5). 테마의 기본 일일 골드에 더한다.
     [SerializeField]
-    private int goldIncomeBase = 25;
+    private int goldIncomeBase = 35;
     public int GoldIncomeBase => goldIncomeBase;
 
     public int GetGoldIncome(PlayerSetting playerSetting, int level)

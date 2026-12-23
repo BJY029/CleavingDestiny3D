@@ -3,7 +3,7 @@ using System.Globalization;
 // 마을 수치를 바꿔 가며 건물의 가치를 재는 실험. 기본값은 현재 게임의 수치다.
 public static class Balance
 {
-    public static int[] MineBonus = { 150, 350, 600, 900 };               // 테마 기본 수입에 더한다. 비우면(MineBonus=) 예전 공식 50*(L^2+L)
+    public static int[] MineBonus = { 210, 490, 840, 1260 };               // 테마 기본 수입에 더한다. 비우면(MineBonus=) 예전 공식 50*(L^2+L)
     public static int GoldIncome = 300;                    // 테마별 기본 일일 골드에 더하는 값
     public static int StartGold = 0;                     // 테마별 시작 골드에 더하는 값
     public static int[] Cost = { 100, 200, 400, 800 };
@@ -20,7 +20,7 @@ public static class Balance
     public static float OfferRare = 8, OfferHero = 0;
     public static float OfferLegendary = 6;             // 낮 제안의 전설 가중치
     // 날씨별(맑음,안개,폭풍) 첫날 밤 피해, 하루 증가량, 상한. 비우면 Theme 값에 위 배율을 곱한다.
-    public static int[] NightT = { 1500, 1300, 2300 }, GrowthT = { 700, 550, 800 }, CapT = { 5000, 5000, 5500 };
+    public static int[] NightT = { 1500, 1300, 2100 }, GrowthT = { 700, 550, 800 }, CapT = { 5000, 5000, 5500 };
     public static int ThemeOnly = -1;
 
     // Item=ID:비용,등급(C H R L),배율,회복,효과값  빈칸은 그대로 둔다. Remove=ID,ID는 목록에서 뺀다.

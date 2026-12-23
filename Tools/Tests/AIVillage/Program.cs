@@ -47,7 +47,7 @@ void Check(string name, bool ok) { if (ok) passed++; else { failed++; Console.Wr
 
 var rules = new AIVillageRules
 {
-    maxLevel = 5, upgradeCost = new[] { 100, 200, 400, 800, 0 }, goldIncome = new[] { 400, 550, 750, 1000, 1300 },
+    maxLevel = 5, upgradeCost = new[] { 100, 200, 400, 800, 0 }, goldIncome = new[] { 400, 610, 890, 1240, 1660 },
     energyIncome = new[] { 6, 7, 9, 11, 14 }, armor = new[] { 0, 300, 600, 900, 1200 },
     minAtk = new[] { 900, 850, 800, 750, 700 }, maxAtk = new[] { 1100, 1250, 1400, 1550, 1700 }
 };
