@@ -20,7 +20,7 @@ public static class AIQACombatChecks
             "mixed positive and negative modifiers", passed);
         var curse = State("4005");
         var silverCurse = Project(State("2001"), curse);
-        Check(Near(silverCurse.effectiveConversionRate, .85f), "Silver override is followed by curse delta", passed);
+        Check(Near(silverCurse.effectiveConversionRate, .7f), "Silver override is followed by curse delta", passed);
         Check(Near(AIQACombatSnapshot.Project(new[] { curse }, 1, .1f).effectiveConversionRate, 0), "conversion lower clamp", passed);
         var otherOwner = State("1000"); otherOwner.ownerActorNum = 2;
         Check(Near(Project(otherOwner).damageMultiplier, 1), "other owner does not modify this attack", passed);
@@ -35,10 +35,10 @@ public static class AIQACombatChecks
 
         var spy = State("4004");
         var defense = AIQACombatSnapshot.Project(new[] { spy }, 1, .3f, 1000, 400, 1, 1500);
-        Check(Near(defense.pendingBarrierMultiplier, .7f) && Near(defense.barrier, 1000) &&
-            Near(defense.expectedVillageDamageNow, 100) && Near(defense.expectedVillageDamageAfterPending, 400),
+        Check(Near(defense.pendingBarrierMultiplier, .6f) && Near(defense.barrier, 1000) &&
+            Near(defense.expectedVillageDamageNow, 100) && Near(defense.expectedVillageDamageAfterPending, 500),
             "pending Spy affects barrier only and is not applied to current defense", passed);
-        Check(Near(Project(spy, State("4004")).pendingBarrierMultiplier, .49f), "pending Spy stacking", passed);
+        Check(Near(Project(spy, State("4004")).pendingBarrierMultiplier, .36f), "pending Spy stacking", passed);
         var sacrifice = AIQACombatSnapshot.Project(Array.Empty<StatusInstance>(), 1, .3f, 100, 200, .5f, 1500);
         Check(Near(sacrifice.expectedVillageDamageNow, 450), "incoming multiplier precedes barrier and armor subtraction", passed);
 
@@ -74,7 +74,7 @@ public static class AIQACombatChecks
                 "projection matches real handlers: " + string.Join("+", ids), passed);
         }
         var copy = JsonUtility.FromJson<AIQACombatSnapshot>(JsonUtility.ToJson(silverCurse));
-        Check(Near(copy.effectiveConversionRate, .85f) && copy.contributions.Count == 2,
+        Check(Near(copy.effectiveConversionRate, .7f) && copy.contributions.Count == 2,
             "snapshot export preserves rates and source list", passed);
         return passed;
     }

@@ -62,8 +62,7 @@ public class VillageObjInfo
         if (level > 5) return "Max Level";
         if (_levelData.VillageType == VillageType.Mine)
         {
-            int L = level + 1;
-            int goldIncome = balanceData.GoldIncomeBase * (L * L + L);
+            int goldIncome = balanceData.GetGoldIncome(_playerSetting, level);
             return string.Format(vDesc.MineDesc, goldIncome);
         }
         else if (_levelData.VillageType == VillageType.Farm)
@@ -75,7 +74,7 @@ public class VillageObjInfo
         }
         else if (_levelData.VillageType == VillageType.Barrier)
         {
-            int barrierIncome = Mathf.RoundToInt(balanceData.BarrierArmorBase * Mathf.Pow(balanceData.BarrierArmorMultiplier, level - 1));
+            int barrierIncome = balanceData.GetBarrierArmor(level);
             return string.Format(vDesc.BarrierDesc, barrierIncome);
         }
         else if (_levelData.VillageType == VillageType.Forge)
@@ -421,8 +420,7 @@ public class SimVillageState
 
     public int GetGoldIncomePerDay(int level)
     {
-        int L = level + 1;
-        return _villageBalanceData.GoldIncomeBase * (L * L + L);
+        return _villageBalanceData.GetGoldIncome(_playerSetting, level);
     }
 
     public int GetMaxEnergy(int level)
@@ -437,8 +435,7 @@ public class SimVillageState
 
     public int GetBarrierArmor(int level)
     {
-        if (level <= 0) return 0;
-        return Mathf.RoundToInt(_villageBalanceData.BarrierArmorBase * Mathf.Pow(_villageBalanceData.BarrierArmorMultiplier, level - 1));
+        return _villageBalanceData.GetBarrierArmor(level);
     }
 
     public (int min, int max) GetAxeRangeDamage(int level)

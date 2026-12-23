@@ -171,6 +171,14 @@ namespace Village
                     propcache[PlayerPropKeys.MinAtkPow] = min;
                     propcache[PlayerPropKeys.MaxAtkPow] = max;
                     break;
+                case VillageType.Shop:
+                    //시장 레벨이 높을수록 낮에 일반 대신 희귀 아이템이 자주 제안된다.
+                    var setting = GameManager.Instance.playerDefaultSetting;
+                    float bonus = Mathf.Min(setting.commonWeight,
+                        nextLevel * _statProvider.VillageBalance.OfferRareWeightPerShopLevel);
+                    propcache[PlayerPropKeys.Item_CommonWeight] = (float)setting.commonWeight - bonus;
+                    propcache[PlayerPropKeys.Item_RareWeight] = (float)setting.rareWeight + bonus;
+                    break;
             }
         }
 

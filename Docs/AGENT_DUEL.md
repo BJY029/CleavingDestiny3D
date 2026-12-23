@@ -41,12 +41,13 @@ unity command duel auto --until-tree 9000 # 나무 체력이 9000 이하가 되�
 
 봇은 단순한 우선순위로 행동하고 종반에는 게임 AI와 같은 수읽기를 씁니다. 사람의 실력을 대신하지 않으므로 승률은 수정 전후를 비교하는 용도로만 보세요.
 
-마을 판단만 많이 비교할 때는 Unity 없이 도는 `Tools/Tests/AIVillage`가 빠릅니다. 규칙을 줄인 모의 게임이므로 최종 확인은 실제 경기로 하세요.
+마을 판단만 많이 비교할 때는 Unity 없이 도는 `Tools/Tests/AIVillage`가 빠릅니다. 규칙을 줄인 모의 게임이므로 최종 확인은 실제 경기로 하세요. `balance`로 바꿔 볼 수 있는 수치는 `Balance.cs`에 있습니다.
 
 ```
 dotnet run -c Release --project Tools/Tests/AIVillage                         # 규칙 검사
 dotnet run -c Release --project Tools/Tests/AIVillage -- sim 1200 1           # 이전 정책과 1200판 (판수 승 무 ...)
 dotnet run -c Release --project Tools/Tests/AIVillage -- sim 1200 1 income=2  # 가중치를 바꿔서 비교
+dotnet run -c Release --project Tools/Tests/AIVillage -- balance 1200 1 ban=B # 한쪽만 방벽 금지 (판수 승 무 마을파괴 ...)
 ```
 
 `wait`, `attack`, `ready`는 최대 45초 기다립니다. 결과가 `Waiting`이면 `wait`를 다시 부릅니다.

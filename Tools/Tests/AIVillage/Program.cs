@@ -2,6 +2,8 @@ using System.Diagnostics;
 
 // 사용법: AIVillage            규칙 검사 + 새 정책 대 이전 정책
 //         AIVillage sim N SEED [가중치 이름=값 ...] [vs 이름=값 ...]   한 프로세스에서 N판
+//         AIVillage balance N SEED [이름=값 ...]          수치를 바꿔 건물 가치 측정 (Balance.cs)
+if (args.Length > 2 && args[0] == "balance") { Balance.Main(args[1..]); return; }
 var defaults = AIVillageWeights.Default;
 if (args.Length > 2 && args[0] == "sim")
 {
@@ -45,14 +47,14 @@ void Check(string name, bool ok) { if (ok) passed++; else { failed++; Console.Wr
 
 var rules = new AIVillageRules
 {
-    maxLevel = 5, upgradeCost = new[] { 100, 200, 400, 800, 0 }, goldIncome = new[] { 100, 300, 600, 1000, 1500 },
-    energyIncome = new[] { 5, 7, 10, 14, 19 }, armor = new[] { 0, 100, 200, 400, 800 },
+    maxLevel = 5, upgradeCost = new[] { 100, 200, 400, 800, 0 }, goldIncome = new[] { 400, 550, 750, 1000, 1300 },
+    energyIncome = new[] { 6, 7, 9, 11, 14 }, armor = new[] { 0, 300, 600, 900, 1200 },
     minAtk = new[] { 900, 850, 800, 750, 700 }, maxAtk = new[] { 1100, 1250, 1400, 1550, 1700 }
 };
 var none = new List<AIShopItem>();
 AIVillageState Early() => new()
 {
-    gold = 500, goldIncome = 100, villageHP = 5000, maxVillageHP = 5000, nightDamage = 1500, damageGrowth = 500, maxNightDamage = 4000,
+    gold = 500, goldIncome = 400, villageHP = 5000, maxVillageHP = 5000, nightDamage = 1500, damageGrowth = 700, maxNightDamage = 5000,
     shield = 900, dailyShield = 900, treeHP = 24000, dailyTreeDamage = 7200, items = Array.Empty<AIPlanItem>(), freeSlots = 8,
     opponent = AILastHitPlanner.BuildFighter(900, 1100, 5, Array.Empty<AIPlanItem>())
 };
@@ -64,7 +66,7 @@ bool Is(AIVillageChoice c, AIVillageBuilding b) => c.kind == AIVillageChoiceKind
 var s0 = Early();
 var opening = new List<AIVillageBuilding>();
 for (var c = Pick(s0); c.kind == AIVillageChoiceKind.Upgrade; c = Pick(s0)) { opening.Add(c.building); s0 = s0.Upgraded(c.building, rules); }
-Check("첫날 밤에는 광산을 두 단계 올린다: " + string.Join(",", opening), opening.Count(b => b == AIVillageBuilding.Mine) >= 2);
+Check("첫날 밤에 한 건물에만 몰지 않는다: " + string.Join(",", opening), opening.Distinct().Count() >= 2);
 Check("첫날 밤 골드를 초과하지 않는다", s0.gold >= 0);
 var late = Early(); late.treeHP = 3000; late.gold = 2000;
 Check("곧 끝날 판에서는 광산의 가치가 비용보다 낮다", AIVillagePlanner.UpgradeValue(late, AIVillageBuilding.Mine, rules, defaults) < 100);
@@ -76,7 +78,7 @@ Check("골드가 부족하면 끝낸다", Pick(poor).kind == AIVillageChoiceKind
 // 생존
 var danger = Early(); danger.villageHP = 550; danger.nightDamage = 1500; danger.gold = 100;
 Check("방벽 1단계로 넘길 수 있으면 방벽이 먼저다", Is(Pick(danger), AIVillageBuilding.Barrier));
-danger.villageHP = 550; danger.gold = 300; danger.shield = 850;
+danger.villageHP = 550; danger.gold = 300; danger.shield = 500;
 Check("방벽 2단계가 필요하면 두 번 모두 방벽이다", Is(Pick(danger), AIVillageBuilding.Barrier)
     && Is(Pick(danger.Upgraded(AIVillageBuilding.Barrier, rules)), AIVillageBuilding.Barrier));
 danger.gold = 299;
@@ -95,7 +97,7 @@ var full = end; full.freeSlots = 0;
 Check("인벤토리가 가득 차면 사지도 새로고침하지도 않는다", Pick(full, new() { escape }).kind is AIVillageChoiceKind.Done or AIVillageChoiceKind.Upgrade);
 var pricey = escape; pricey.price = 101;
 Check("살 수 없는 아이템은 고르지 않는다", Pick(end, new() { pricey }).kind != AIVillageChoiceKind.Buy);
-var heavy = escape; heavy.plan.cost = 6;
+var heavy = escape; heavy.plan.cost = 7;
 Check("하루 기력보다 비싼 아이템은 가치가 없다", AIVillagePlanner.ItemValue(end, heavy, rules, defaults) == 0);
 var broke = end; broke.gold = 150; broke.treeHP = 800; broke.mine = broke.forge = broke.farm = broke.barrier = broke.shop = 1;
 Check("내일 지는 상황에서는 새로고침한다", Pick(broke).kind == AIVillageChoiceKind.Reroll);

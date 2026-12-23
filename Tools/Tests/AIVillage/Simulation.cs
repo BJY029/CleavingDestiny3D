@@ -2,10 +2,10 @@
 // 훔치기, 연막, 미구현 아이템은 다루지 않는다. 수치는 GameSetting, VillageBalanceData, Item 에셋과 같다.
 public enum ItemClass { Common, Hero, Rare, Legendary }
 
-public sealed record Item(string Id, int Cost, ItemClass Class, float Mult = 1, float Heal = 0)
+public sealed record Item(string Id, int Cost, ItemClass Class, float Mult = 1, float Heal = 0, float Power = 0)
 {
     public bool Escape => Heal > 0 || Mult < 1;
-    public int Price => Class switch { ItemClass.Common => 100, ItemClass.Hero => 300, ItemClass.Rare => 600, _ => 1200 };
+    public int Price => Balance.Price[(int)Class];
 }
 
 public sealed record Theme(string Name, float VillageHP, float Rate, int Gold, int GoldIncome, int MinAtk, int MaxAtk, int Energy, int MaxEnergy,
@@ -19,17 +19,17 @@ public sealed record Theme(string Name, float VillageHP, float Rate, int Gold, i
     };
     public AIVillageRules Rules()
     {
-        int Bonus(int l) => (int)Math.Round(2f * l * (l + 3f) / 4f);
+        int Bonus(int l) => (int)Math.Round(Balance.FarmStep * l * (l + 3f) / 4f);
         var l = Enumerable.Range(0, 5).ToArray();
         return new AIVillageRules
         {
             maxLevel = 5,
-            upgradeCost = new[] { 100, 200, 400, 800, 0 },
-            goldIncome = l.Select(i => i == 0 ? GoldIncome : 50 * ((i + 1) * (i + 1) + i + 1)).ToArray(),
-            energyIncome = l.Select(i => Math.Min(Energy, MaxEnergy) + Bonus(i)).ToArray(),
-            armor = l.Select(i => i == 0 ? 0 : 100 << (i - 1)).ToArray(),
-            minAtk = l.Select(i => MinAtk - 50 * i).ToArray(),
-            maxAtk = l.Select(i => MaxAtk + 150 * i).ToArray()
+            upgradeCost = Balance.Cost.Append(0).ToArray(),
+            goldIncome = l.Select(i => GoldIncome + Balance.GoldIncome + (i == 0 ? 0 : Balance.MineBonus != null ? Balance.MineBonus[i - 1] : 50 * ((i + 1) * (i + 1) + i + 1) - GoldIncome)).ToArray(),
+            energyIncome = l.Select(i => Math.Min(Energy, MaxEnergy) + Balance.Energy + Bonus(i)).ToArray(),
+            armor = l.Select(i => i == 0 ? 0 : Balance.Armor[i - 1]).ToArray(),
+            minAtk = l.Select(i => MinAtk - Balance.ForgeMin * i).ToArray(),
+            maxAtk = l.Select(i => MaxAtk + Balance.ForgeMax * i).ToArray()
         };
     }
 }
@@ -45,20 +45,21 @@ public sealed class Side
     public int Level(AIVillageBuilding b) => Levels[(int)b];
     // 통계
     public int Spent, Bought, Rerolls;
+    public static readonly Dictionary<string, int> Used = new();
     public int[] NightLevels = new int[5];
 }
 
 public sealed class Game
 {
-    public static readonly Item[] Catalog =
+    public static Item[] Catalog =
     {
         new("1000", 2, ItemClass.Common, 1.5f), new("1001", 2, ItemClass.Common, .8f), new("1002", 4, ItemClass.Hero, 2), new("1003", 3, ItemClass.Hero, .5f),
-        new("1004", 7, ItemClass.Rare, 0), new("1005", 5, ItemClass.Rare), new("1006", 4, ItemClass.Rare), new("1007", 8, ItemClass.Legendary),
-        new("2000", 2, ItemClass.Common), new("2001", 5, ItemClass.Rare), new("2002", 6, ItemClass.Rare), new("2003", 8, ItemClass.Legendary),
-        new("3000", 3, ItemClass.Rare, 1, 1000), new("3002", 0, ItemClass.Legendary), new("3003", 2, ItemClass.Legendary),
-        new("4000", 2, ItemClass.Common), new("4001", 2, ItemClass.Common), new("4002", 3, ItemClass.Rare), new("4003", 3, ItemClass.Hero),
-        new("4004", 5, ItemClass.Hero), new("4005", 5, ItemClass.Hero), new("4007", 4, ItemClass.Rare, 1, 2000), new("4008", 8, ItemClass.Legendary),
-        new("4009", 6, ItemClass.Legendary)
+        new("1004", 6, ItemClass.Legendary, 0), new("1005", 5, ItemClass.Rare), new("1006", 4, ItemClass.Rare),
+        new("2000", 2, ItemClass.Common, 1, 0, 350), new("2001", 4, ItemClass.Rare), new("2002", 6, ItemClass.Rare, 1, 0, .3f), new("2003", 5, ItemClass.Hero, 1, 0, .4f),
+        new("3000", 6, ItemClass.Legendary, 1, 700), new("3002", 0, ItemClass.Legendary, 1, 0, 3), new("3003", 1, ItemClass.Common),
+        new("4000", 2, ItemClass.Common), new("4001", 2, ItemClass.Common), new("4002", 3, ItemClass.Rare), new("4003", 2, ItemClass.Hero, 1, 0, 1.5f),
+        new("4004", 4, ItemClass.Hero, 1, 0, .6f), new("4005", 3, ItemClass.Hero, 1, 0, .3f), new("4007", 4, ItemClass.Rare, 1, 2000, 500), new("4008", 5, ItemClass.Rare, 1, 0, .7f),
+        new("4009", 2, ItemClass.Common)
     };
     public const int Waves = 3, Capacity = 8;
 
@@ -72,13 +73,16 @@ public sealed class Game
 
     public Game(Theme theme, Random rng, int first, Action<Game, Side> a, Action<Game, Side> b)
     {
-        Theme = theme; Rules = theme.Rules(); Rng = rng; First = first; Tree = theme.Tree;
+        Theme = theme; Rules = theme.Rules(); Rng = rng; First = first; Tree = theme.Tree * Balance.TreeHP;
         Sides = new[] { new Side { Index = 0, Village = a }, new Side { Index = 1, Village = b } };
-        foreach (var s in Sides) { s.HP = theme.VillageHP; s.Gold = theme.Gold; s.GoldIncome = theme.GoldIncome; s.Energy = theme.Energy; }
+        foreach (var s in Sides) { s.HP = theme.VillageHP; s.Gold = theme.Gold + Balance.StartGold; s.GoldIncome = Rules.goldIncome[0]; s.Energy = theme.Energy + Balance.Energy; }
     }
 
     public Side Other(Side s) => Sides[1 - s.Index];
-    public float NightBase => Math.Min(Theme.MaxDamage, 1500 + Theme.Growth * (Day - 1));
+    private int ThemeIndex => Array.IndexOf(Theme.All, Theme);
+    public float NightGrowth => Balance.GrowthT?[ThemeIndex] ?? Theme.Growth * Balance.Growth;
+    public float NightCap => Balance.CapT?[ThemeIndex] ?? Theme.MaxDamage * Balance.Cap;
+    public float NightBase => Math.Min(NightCap, (Balance.NightT?[ThemeIndex] ?? Balance.NightBase) + NightGrowth * (Day - 1));
     public float Armor(Side s) => Rules.armor[s.Level(AIVillageBuilding.Barrier)];
 
     /// <returns>이긴 쪽의 번호, 비기면 -1. byVillage는 마을 파괴로 끝났는지.</returns>
@@ -101,7 +105,7 @@ public sealed class Game
             {
                 s.Gold += s.GoldIncome; s.Barrier = 0; s.NightMulti = 1; s.DefenceMulti = 1; s.RatePenalty = 0;
                 int farm = s.Level(AIVillageBuilding.Farm);
-                s.Energy = Math.Min(Rules.energyIncome[farm] + s.CarryOver, Theme.MaxEnergy + Rules.energyIncome[farm] - Rules.energyIncome[0]);
+                s.Energy = Math.Min(Rules.energyIncome[farm] + s.CarryOver, Theme.MaxEnergy + Balance.Energy + Rules.energyIncome[farm] - Rules.energyIncome[0]);
                 s.CarryOver = 0;
             }
         }
@@ -130,7 +134,9 @@ public sealed class Game
     public List<Item> ShopRoll(int level)
     {
         int d = Math.Min(level, 4) + 1;
-        float rare = .05f + d * .05f, hero = d >= 3 ? .02f + (d - 3) * .03f : 0, legendary = d >= 4 ? .01f + (d - 4) * .01f : 0;
+        float Chance(int min, float b, float step) => d >= min ? b + (d - min) * step : 0;
+        float rare = Chance(Balance.RareMin, Balance.RareBase, Balance.RareStep), hero = Chance(Balance.HeroMin, Balance.HeroBase, Balance.HeroStep),
+            legendary = Chance(Balance.LegendaryMin, Balance.LegendaryBase, Balance.LegendaryStep);
         return Roll(1 - rare - hero - legendary, hero, rare, legendary);
     }
 
@@ -183,13 +189,14 @@ public sealed class Game
             float comfort = Math.Clamp((s.HP / Theme.VillageHP - .5f) * 2, 0, 1) * Math.Clamp((Tree / Theme.Tree - .5f) * 2, 0, 1);
             int same = Math.Min(3, s.Items.Count(x => x.Id == i.Id));
             float score = Hold(s, i) + i.Class switch { ItemClass.Common => 10, ItemClass.Hero => 30, ItemClass.Rare => 60, _ => 100 } - 120 * same * same / 9f;
-            int max = Theme.MaxEnergy + Rules.energyIncome[s.Level(AIVillageBuilding.Farm)] - Rules.energyIncome[0];
+            int max = Theme.MaxEnergy + Balance.Energy + Rules.energyIncome[s.Level(AIVillageBuilding.Farm)] - Rules.energyIncome[0];
             if (i.Id == "1007" || i.Cost > max) score -= 500; else if (i.Cost > s.Energy) score -= 80;
             if (i.Id is "4000" or "4001" or "4002") score += 100 * comfort;
             if (i.Id is "4004" or "4005" or "4008") score += 150 * (1 - Other(s).HP / Theme.VillageHP);
             return score;
         }
-        s.Items.Add(Roll(50, 30, 20, 10).MaxBy(Score)!);
+        int shop = s.Level(AIVillageBuilding.Shop);
+        s.Items.Add(Roll(50 - shop * (Balance.OfferRare + Balance.OfferHero), 30 + shop * Balance.OfferHero, 20 + shop * Balance.OfferRare, Balance.OfferLegendary).MaxBy(Score)!);
     }
 
     private void Turn(Side s)
@@ -216,7 +223,7 @@ public sealed class Game
                     var after = state; after.multiplier *= item.Mult; after.treeHP += item.Heal;
                     after.me = Fighter(s, lastWave ? Rules.energyIncome[s.Level(AIVillageBuilding.Farm)] : s.Energy - item.Cost, item);
                     if (item.Mult <= 1) lastHit = AICombatMath.ScoreRescue(state, item.Mult, item.Heal, 300, 100);
-                    bool canPay = item.Id != "4007" || s.HP - 500 > Math.Max(0, state.incomingDamage - state.defence);
+                    bool canPay = item.Id != "4007" || s.HP - item.Power > Math.Max(0, state.incomingDamage - state.defence);
                     if (lastHit <= 0 && endgame && canPay) lastHit = AILastHitPlanner.ScoreImprovement(state, after, 150, 100);
                     score = lastHit;
                     if (score <= 0 && item.Mult > 1 && !AILastHitPlanner.IsWorse(state, after))
@@ -225,9 +232,9 @@ public sealed class Game
                 }
                 else score = item.Id switch
                 {
-                    "4003" => AICombatMath.ScoreFinisher(state, Rules.minAtk[Other(s).Level(AIVillageBuilding.Forge)], 1.3f, 0, 150),
+                    "4003" => AICombatMath.ScoreFinisher(state, Rules.minAtk[Other(s).Level(AIVillageBuilding.Forge)], item.Power, 0, 150),
                     "3003" => lastWave && AICombatMath.CarryOverGain(s.Energy - 2, Rules.energyIncome[s.Level(AIVillageBuilding.Farm)],
-                        Theme.MaxEnergy + Rules.energyIncome[s.Level(AIVillageBuilding.Farm)] - Rules.energyIncome[0]) is >= 2 and var gain ? 30 + gain : 0,
+                        Theme.MaxEnergy + Balance.Energy + Rules.energyIncome[s.Level(AIVillageBuilding.Farm)] - Rules.energyIncome[0]) is >= 2 and var gain ? 30 + gain : 0,
                     "2001" when multiplier < 1 => 0,
                     "2002" => s.Items.Count > 1 ? NightBase * s.NightMulti * .03f : 0,
                     "4004" or "4005" or "4008" => 150 * (1 - Other(s).HP / Theme.VillageHP),
@@ -239,23 +246,24 @@ public sealed class Game
             }
             if (best == null) break;
             s.Items.Remove(best); s.Energy -= best.Cost; used.Add(best.Id);
+            Side.Used[best.Id] = Side.Used.GetValueOrDefault(best.Id) + 1;
             multiplier *= best.Mult; Tree = Math.Min(Theme.Tree, Tree + best.Heal);
             var other = Other(s);
             switch (best.Id)
             {
-                case "2000": s.Barrier += 250; break;
+                case "2000": s.Barrier += best.Power; break;
                 case "2001": rate = 1; break;
                 case "2002":
                     var sacrifice = s.Items.OrderBy(i => Hold(s, i)).First(); s.Items.Remove(sacrifice);
-                    s.NightMulti *= 1 - (.3f + .1f * (int)sacrifice.Class); break;
-                case "2003": float moved = other.Barrier * .3f; other.Barrier -= moved; s.Barrier += moved; break;
-                case "3002": s.Energy += 3; break;
+                    s.NightMulti *= 1 - (best.Power + .1f * (int)sacrifice.Class); break;
+                case "2003": float moved = other.Barrier * best.Power; other.Barrier -= moved; s.Barrier += moved; break;
+                case "3002": s.Energy += (int)best.Power; break;
                 case "3003": s.CarryOver = 1; break;
-                case "4003": other.NextAttackMulti *= 1.3f; break;
-                case "4004": other.DefenceMulti = .7f; break;
-                case "4005": other.RatePenalty = .15f; break;
-                case "4007": s.HP -= 500; break;
-                case "4008": other.Barrier *= .5f; break;
+                case "4003": other.NextAttackMulti *= best.Power; break;
+                case "4004": other.DefenceMulti = best.Power; break;
+                case "4005": other.RatePenalty = best.Power; break;
+                case "4007": s.HP -= best.Power; break;
+                case "4008": other.Barrier *= 1 - best.Power; break;
             }
         }
         if (lastWave && s.CarryOver > 0) s.CarryOver = s.Energy;

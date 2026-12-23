@@ -65,7 +65,7 @@ public static class Policies
         return new AIVillageState
         {
             gold = s.Gold, mine = s.Levels[0], forge = s.Levels[1], shop = s.Levels[2], farm = s.Levels[3], barrier = s.Levels[4], goldIncome = s.GoldIncome,
-            villageHP = s.HP, maxVillageHP = g.Theme.VillageHP, nightDamage = g.NightBase * s.NightMulti, damageGrowth = g.Theme.Growth, maxNightDamage = g.Theme.MaxDamage,
+            villageHP = s.HP, maxVillageHP = g.Theme.VillageHP, nightDamage = g.NightBase * s.NightMulti, damageGrowth = g.NightGrowth, maxNightDamage = g.NightCap,
             shield = s.Barrier, dailyShield = Average(s) * 3 * g.Theme.Rate, treeHP = g.Tree, dailyTreeDamage = (Average(s) + Average(o)) * 3 * 1.2f,
             firstTomorrow = g.First == s.Index, opponent = g.Fighter(o, r.energyIncome[o.Levels[3]]),
             items = Game.PlanItems(s.Items, int.MaxValue), freeSlots = Game.Capacity - s.Items.Count
@@ -113,8 +113,8 @@ public static class Policies
         float average = (g.Rules.minAtk[s.Levels[1]] + g.Rules.maxAtk[s.Levels[1]]) * .5f;
         return i.Id switch
         {
-            "1000" or "1002" => average * (i.Mult - 1) * g.Theme.Rate, "2000" => 250, "2001" => average * (1 - g.Theme.Rate),
-            "2002" => g.NightBase * .4f, "2003" => average * 3 * g.Theme.Rate * .3f, _ => 0
+            "1000" or "1002" => average * (i.Mult - 1) * g.Theme.Rate, "2000" => i.Power, "2001" => average * (1 - g.Theme.Rate),
+            "2002" => g.NightBase * (i.Power + .1f), "2003" => average * 3 * g.Theme.Rate * i.Power, _ => 0
         };
     }
 }

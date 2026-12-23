@@ -106,7 +106,7 @@ public struct AIVillageWeights
 
     public static AIVillageWeights Default => new AIVillageWeights
     {
-        income = 1f, energyPerDay = 60f, attackRange = 1.2f, armor = 0.25f, armorInDanger = 2f, shopLevel = 40f,
+        income = 1.6f, energyPerDay = 60f, attackRange = 1.2f, armor = 0.15f, armorInDanger = 1.4f, shopLevel = 150f,
         escapeItem = 300f, boostItem = 0.2f, rescue = 3000f, minRatio = 0.02f
     };
 }

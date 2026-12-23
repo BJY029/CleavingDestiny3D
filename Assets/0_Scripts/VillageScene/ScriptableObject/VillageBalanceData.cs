@@ -19,10 +19,16 @@ public class VillageBalanceData : ScriptableObject
     public float UpgradeCostMultiplier => upgradeCostMultiplier;
 
     [Header("Mine (Gold Income)")]
-    // Gold(L) = Base * (L^2 + L)
+    // 광산 보너스(L) = Base * L * (L + 5). 테마의 기본 일일 골드에 더한다.
     [SerializeField]
-    private int goldIncomeBase = 50;
+    private int goldIncomeBase = 25;
     public int GoldIncomeBase => goldIncomeBase;
+
+    public int GetGoldIncome(PlayerSetting playerSetting, int level)
+    {
+        int upgrades = Mathf.Clamp(level, 0, Mathf.Max(0, maxLevel - 1));
+        return playerSetting.initialDayGoldIncome + goldIncomeBase * upgrades * (upgrades + 5);
+    }
 
     [Header("Farm (Energy Income & Max Energy)")]
     [SerializeField]
@@ -90,14 +96,13 @@ public class VillageBalanceData : ScriptableObject
     }
 
     [Header("Barrier (Armor)")]
-    // Armor(L) = Base * Multiplier^(L-1)
+    // Armor(L) = Base * L
     [SerializeField]
-    private float barrierArmorBase = 100f;
+    private float barrierArmorBase = 300f;
     public float BarrierArmorBase => barrierArmorBase;
 
-    [SerializeField]
-    private float barrierArmorMultiplier = 2f;
-    public float BarrierArmorMultiplier => barrierArmorMultiplier;
+    public int GetBarrierArmor(int level) =>
+        Mathf.RoundToInt(barrierArmorBase * Mathf.Clamp(level, 0, Mathf.Max(0, maxLevel - 1)));
 
 
     [Header("Shop")]
@@ -139,6 +144,11 @@ public class VillageBalanceData : ScriptableObject
     [SerializeField]
     private float shopLegendaryChanceMultiplier = 0.01f; // 최소 레벨 이후 레벨당 증가량
     public float ShopLegendaryChanceMultiplier => shopLegendaryChanceMultiplier;
+
+    [SerializeField]
+    [Tooltip("시장 레벨 1마다 낮 제안의 일반 등급 가중치를 줄이고 희귀 등급에 더하는 값")]
+    private float offerRareWeightPerShopLevel = 8f;
+    public float OfferRareWeightPerShopLevel => offerRareWeightPerShopLevel;
 
     // level은 내부 저장 기준(0부터)이며 화면에 표시되는 레벨은 level + 1이다.
     public (float common, float hero, float rare, float legendary) GetShopRarityChances(int level)

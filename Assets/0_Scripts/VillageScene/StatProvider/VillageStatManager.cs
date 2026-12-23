@@ -101,8 +101,7 @@ namespace Village
 
         public int GetGoldIncomePerDay(int level)
         {
-            int L = level + 1;
-            return _villageBalanceData.GoldIncomeBase * (L * L + L);
+            return _villageBalanceData.GetGoldIncome(GameManager.Instance.playerDefaultSetting, level);
         }
 
         public int GetMaxEnergy(int level)
@@ -117,8 +116,7 @@ namespace Village
 
         public int GetBarrierArmor(int level)
         {
-            if (level <= 0) return 0;
-            return Mathf.RoundToInt(_villageBalanceData.BarrierArmorBase * Mathf.Pow(_villageBalanceData.BarrierArmorMultiplier, level - 1));
+            return _villageBalanceData.GetBarrierArmor(level);
         }
 
         public (int min, int max) GetAxeRangeDamage(int level)
