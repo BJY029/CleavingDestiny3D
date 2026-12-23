@@ -30,7 +30,8 @@ public class InventoryBarrier : MonoBehaviourPunCallbacks, ILookInteractable
 
 	public void GrantPermission(int ActNum, GameObject player)
 	{
-		authorizedPlayers.Add(ActNum, player);
+		//한 턴에 두 번 훔치면 이미 권한이 있을 수 있다.
+		authorizedPlayers[ActNum] = player;
 		AllowVisitor(ActNum);
 	}
 
