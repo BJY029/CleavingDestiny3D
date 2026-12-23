@@ -18,6 +18,9 @@ public struct AIAttackState
     public float defence;
     //이번 공격을 포함한 남은 공격 횟수
     public int remainingAttacks;
+    //막타 수읽기에 사용하는 서로의 다음 턴 공격 능력(없으면 수읽기를 하지 않는다)
+    public AIFighter me;
+    public AIFighter opponent;
 }
 
 //AI 판단에 사용하는 순수 전투 계산
@@ -59,6 +62,15 @@ public static class AICombatMath
         int maxSafe = MaxSafeBaseDamage(s);
         //피할 수 없는 막타
         if (maxSafe < s.minAtk) return s.minAtk;
+
+        int damage = ChooseDefensiveDamage(s, maxSafe, jitter);
+        //종반에는 방어력보다 막타를 떠넘기는 것이 우선이다.
+        return AILastHitPlanner.IsEndgame(s) ? AILastHitPlanner.RefineDamage(s, maxSafe, damage, jitter) : damage;
+    }
+
+    //오늘 밤 필요한 방어력을 기준으로 안전한 원본 데미지를 고른다.
+    private static int ChooseDefensiveDamage(in AIAttackState s, int maxSafe, float jitter)
+    {
 
         float effectiveRate = s.conversionRate * s.multiplier;
         float shortage = s.incomingDamage - s.defence;
@@ -143,6 +155,20 @@ public static class AICombatMath
     public static int CarryOverGain(int energyAfterUse, int energyIncome, int maxEnergy)
     {
         return Math.Min(energyIncome + Math.Max(0, energyAfterUse), maxEnergy) - Math.Min(energyIncome, maxEnergy);
+    }
+
+    //남은 기력이 다음 날로 넘어가지 않는 마지막 웨이브에는 아낄 이유가 없다.
+    public static float UsageThreshold(float normal, float endOfDay, bool lastWave, bool canCarryOver)
+    {
+        return lastWave && !canCarryOver ? Math.Min(normal, endOfDay) : normal;
+    }
+
+    //오늘 밤 피해가 남은 마을 체력에서 차지하는 비율
+    public static float VillageThreat(float incomingDamage, float defence, float villageHP)
+    {
+        float shortage = incomingDamage - defence;
+        if (shortage <= 0f) return 0f;
+        return villageHP <= 0f ? 1f : Clamp(shortage / villageHP, 0f, 1f);
     }
 
     //부족한 방어력 비율(0: 충분함, 1: 방어력 없음)

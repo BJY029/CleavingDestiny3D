@@ -43,6 +43,58 @@ public static class AIItemEvaluator
         return found;
     }
 
+    //막타를 피할 때 쓰기 위해 남겨 둘 가치가 있는 아이템
+    public static bool IsEscapeItem(ItemSO item) =>
+        GetTreeHeal(item) > 0f || (TryGetAttackMultiplier(item, out float multiplier) && multiplier < 1f);
+
+    //인벤토리와 기력으로 다음 턴에 할 수 있는 공격 능력을 구한다. excludeItemId는 이번에 사용할 아이템(1개만 제외)
+    public static AIFighter BuildFighter(int minAtk, int maxAtk, int energy, float villageHP, string invStr, int invCap,
+        string excludeItemId = null)
+    {
+        return AILastHitPlanner.BuildFighter(minAtk, maxAtk, energy, CollectPlanItems(energy, villageHP, invStr, invCap, excludeItemId));
+    }
+
+    //막타 수읽기에 영향을 주는 보유 아이템. energy로 사용할 수 없는 아이템은 제외한다.
+    public static List<AIPlanItem> CollectPlanItems(int energy, float villageHP, string invStr, int invCap, string excludeItemId = null)
+    {
+        var items = new List<AIPlanItem>();
+        foreach (var slot in ItemInfoSerializer.Decode(invStr, invCap))
+        {
+            if (slot.uniqueId <= 0) continue;
+            if (slot.itemID == excludeItemId)
+            {
+                excludeItemId = null;
+                continue;
+            }
+            ItemSO item = ItemDB.Instance.Get(slot.itemID);
+            if (item == null || item.itemCost > energy) continue;
+
+            AIPlanItem plan = ToPlanItem(item);
+            if (plan.multiplier == 1f && plan.treeHeal <= 0f) continue;
+            float villageCost = GetVillageCost(item);
+            if (villageCost > 0f && villageCost >= villageHP) continue;
+            items.Add(plan);
+        }
+        return items;
+    }
+
+    public static AIPlanItem ToPlanItem(ItemSO item)
+    {
+        TryGetAttackMultiplier(item, out float multiplier);
+        return new AIPlanItem { cost = item.itemCost, multiplier = multiplier, treeHeal = GetTreeHeal(item) };
+    }
+
+    //아이템 하나로 하룻밤에 더 막을 수 있는 예상 피해
+    public static float ExpectedShield(ItemSO item, float averageDamage, float conversionRate, float dailyShield, float nightDamage, RoomSetting room)
+    {
+        if (TryGetAttackMultiplier(item, out float multiplier))
+            return averageDamage * Mathf.Max(0f, multiplier - 1f) * conversionRate;
+        if (FindStatus(item, "DEF_SILVER") != null) return averageDamage * Mathf.Max(0f, 1f - conversionRate);
+        if (item.itemId == "2002") return nightDamage * room.common_reduction_rate;
+        return SumImmediate(item, ItemEffect.DeltaVillageShield)
+            + SumImmediate(item, ItemEffect.TransferOpponentShieldPct) * dailyShield;
+    }
+
     public static float GetTreeHeal(ItemSO item) => SumImmediate(item, ItemEffect.DeltaTreeUp);
 
     //나무 회복의 대가로 소모하는 마을 체력(헌납)

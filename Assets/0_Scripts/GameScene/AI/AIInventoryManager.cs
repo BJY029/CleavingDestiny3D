@@ -15,6 +15,9 @@ public class AIInventoryManager : AILogicModule
     [Tooltip("아이템을 사용하기 위한 최소 점수 조건")]
     public float usageThreshold = 50f;
 
+    [Tooltip("하루의 마지막 웨이브에 적용하는 최소 점수 조건. 남은 기력은 다음 날 사라지므로 낮게 둔다.")]
+    public float endOfDayThreshold = 5f;
+
     public float useDelay = 1.2f;
 
     //전역 변수들
@@ -64,9 +67,14 @@ public class AIInventoryManager : AILogicModule
             var InvSlots = ItemInfoSerializer.Decode(InvStr, capacity);
 
             ItemSO bestItemToUse = null;
-            float highestScore = usageThreshold;
+            float threshold = AICombatMath.UsageThreshold(usageThreshold, endOfDayThreshold,
+                !context.hasLaterTurnToday, WillCarryOverEnergy());
+            float highestScore = threshold;
+            //종반에는 다음 턴에 막타를 피할 기력을 남겨 둔다.
+            int spendable = context.hasLaterTurnToday && AILastHitPlanner.IsEndgame(context.attack)
+                ? context.curEnergy - context.attack.me.escapeCost : context.curEnergy;
 #if UNITY_EDITOR
-            var qaDecision = AIQADiagnostics.Begin(brain.MyActorNum, "인벤토리 사용", context, energyBudeget, usageThreshold);
+            var qaDecision = AIQADiagnostics.Begin(brain.MyActorNum, "인벤토리 사용", context, energyBudeget, threshold);
             int qaSelected = -1;
 #endif
 
@@ -140,6 +148,23 @@ public class AIInventoryManager : AILogicModule
 
                 Debug.Log($"이름 : {item.displayName_ID}, 점수 : {score}");
 
+                //필터링 : 막타 회피용 기력을 침범하는 아이템. 막타와 관련된 아이템은 예외
+                if (item.itemCost > 0 && item.itemCost > spendable && EvaluateLastHit(item, context) <= 0f)
+                {
+#if UNITY_EDITOR
+                    if (qaRow != null) qaRow.reason = $"막타 회피용 기력 확보: 비용 {item.itemCost} > 여유 {spendable}";
+#endif
+                    continue;
+                }
+                //필터링 : 나중에 막타를 피하는 데 쓸 수 있는 도박 아이템은 기력이 남아도 헐값에 쓰지 않는다.
+                if (score <= usageThreshold && AIItemEvaluator.FindStatus(item, "DMG_BLIND") != null)
+                {
+#if UNITY_EDITOR
+                    if (qaRow != null) qaRow.reason = "막타 회피용으로 보관";
+#endif
+                    continue;
+                }
+
                 if (score > highestScore)
                 {
                     highestScore = score;
@@ -166,6 +191,48 @@ public class AIInventoryManager : AILogicModule
                 canUseMore = false;
             }
         }
+    }
+
+    //남은 기력을 다음 날로 넘기는 아이템을 이미 사용했는지 판단. 보유만 한 경우는 그 아이템의 점수로 다른 후보와 비교된다.
+    private bool WillCarryOverEnergy()
+    {
+        var buffs = ItemHandlingSystem.instance.GetStatusesByTags(brain.MyActorNum, TagMask.Positive);
+        return buffs != null && buffs.Exists(status => status?.spec?.statusId == "REC_RESERVE");
+    }
+
+    //막타를 피하거나 상대에게 떠넘기는 데 도움이 되는 아이템의 점수. 관련이 없으면 0
+    private float EvaluateLastHit(ItemSO item, AIContext ctx)
+    {
+        bool changesDamage = AIItemEvaluator.TryGetAttackMultiplier(item, out float multiplier);
+        float treeHeal = AIItemEvaluator.GetTreeHeal(item);
+        if (!changesDamage && treeHeal <= 0f) return 0f;
+
+        AIAttackState after = StateAfterUse(item, ctx, multiplier, treeHeal);
+        if (!changesDamage || multiplier < 1f)
+        {
+            float rescue = AICombatMath.ScoreRescue(ctx.attack, multiplier, treeHeal, scoreTable.rescueScore, scoreTable.rescuePartialScore);
+            if (rescue > 0f)
+            {
+                //여러 방법으로 피할 수 있으면 이후가 유리한 쪽을 고른다.
+                var outcome = AILastHitPlanner.Best(after);
+                return outcome == AIPlanOutcome.Winning ? rescue + 50f : outcome == AIPlanOutcome.Losing ? rescue - 50f : rescue;
+            }
+        }
+
+        //마을 체력을 소모한 뒤 오늘 밤을 버틸 수 없으면 사용하지 않는다.
+        float cost = AIItemEvaluator.GetVillageCost(item);
+        if (cost > 0f && ctx.curVillageHP - cost <= Mathf.Max(0f, ctx.curTreeToxicDmg - ctx.TotalDefence)) return 0f;
+
+        return AILastHitPlanner.ScoreImprovement(ctx.attack, after, scoreTable.killCatchBonus, scoreTable.rescuePartialScore);
+    }
+
+    private static AIAttackState StateAfterUse(ItemSO item, AIContext ctx, float multiplier, float treeHeal)
+    {
+        AIAttackState after = ctx.attack;
+        after.multiplier *= multiplier;
+        after.treeHP += treeHeal;
+        after.me = AIBrain.BuildNextFighter(ctx, ctx.curEnergy - item.itemCost, item.itemId);
+        return after;
     }
 
     //현재 기력 기준 기력 에산 계산
@@ -197,25 +264,18 @@ public class AIInventoryManager : AILogicModule
         AIAttackState attack = ctx.attack;
 
         //공격 데미지 배수 아이템 : 이미 적용된 배수와 함께 판단해, 강화와 감소를 같이 사용하지 않는다.
+        //감소/나무 회복 아이템은 막타와 관련이 있을 때만 사용하고, 그 전에는 보관한다.
+        if (AIItemEvaluator.IsEscapeItem(item)) return EvaluateLastHit(item, ctx);
         if (AIItemEvaluator.TryGetAttackMultiplier(item, out float multiplier))
         {
-            return multiplier < 1f
-                ? AICombatMath.ScoreRescue(attack, multiplier, 0f, scoreTable.rescueScore, scoreTable.rescuePartialScore)
-                : AICombatMath.ScoreBoost(attack, multiplier, scoreTable.dmgTreeMaxScore
-                    * Mathf.Pow(ctx.curTreeHP / roomSetting.treeHP, 2f));
-        }
+            float lastHit = EvaluateLastHit(item, ctx);
+            if (lastHit > 0f) return lastHit;
+            if (AILastHitPlanner.IsWorse(attack, StateAfterUse(item, ctx, multiplier, 0f))) return 0f;
 
-        //나무 회복 아이템
-        float treeHeal = AIItemEvaluator.GetTreeHeal(item);
-        if (treeHeal > 0f)
-        {
-            float rescue = AICombatMath.ScoreRescue(attack, 1f, treeHeal, scoreTable.rescueScore, scoreTable.rescuePartialScore);
-            if (rescue > 0f) return rescue;
-
-            //마을 체력을 소모한 뒤 오늘 밤을 버틸 수 없으면 사용하지 않는다.
-            float cost = AIItemEvaluator.GetVillageCost(item);
-            float expectedNightDamage = Mathf.Max(0f, ctx.curTreeToxicDmg - ctx.TotalDefence);
-            if (cost > 0f && ctx.curVillageHP - cost <= expectedNightDamage) return 0f;
+            //나무 체력이 줄었더라도 오늘 밤이 위험하면 방어력을 얻기 위해 사용한다.
+            float need = Mathf.Max(Mathf.Pow(ctx.curTreeHP / roomSetting.treeHP, 2f),
+                AICombatMath.VillageThreat(attack.incomingDamage, attack.defence, ctx.curVillageHP));
+            return AICombatMath.ScoreBoost(attack, multiplier, scoreTable.dmgTreeMaxScore * need);
         }
 
         StatusSpec status = AIItemEvaluator.FindStatus(item, "GIM_TAUNT");
@@ -248,7 +308,7 @@ public class AIInventoryManager : AILogicModule
         return HoldValue(item, ctx);
     }
 
-    private float HoldValue(ItemSO item, AIContext ctx)
+    public float HoldValue(ItemSO item, AIContext ctx)
     {
         return AIItemEvaluator.HoldValue(item, ctx, scoreTable, playerSetting, roomSetting);
     }

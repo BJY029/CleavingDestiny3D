@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TieredPGO>true</TieredPGO>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Configuration>Release</Configuration>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Assets/0_Scripts/GameScene/AI/AICombatMath.cs" Link="Production/AICombatMath.cs" />
+    <Compile Include="../../../Assets/0_Scripts/GameScene/AI/AILastHitPlanner.cs" Link="Production/AILastHitPlanner.cs" />
+    <Compile Include="../../../Assets/0_Scripts/GameScene/AI/AIVillagePlanner.cs" Link="Production/AIVillagePlanner.cs" />
+  </ItemGroup>
+</Project>

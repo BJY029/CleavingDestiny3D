@@ -185,6 +185,8 @@ public class AIItemActionManager : AILogicModule
             // 아이템 점수 계산(아이템 선택 로직과 동일한 알고리즘)
             // 예외 상황에 대한 처리 필요(희생 아이템인데 보유 아이템이 1개뿐인 경우 등)
             float utility = brain.InventoryManager.EvaluateUtilityCurves(item, context);
+            //막타 회피용 아이템은 지금 쓰지 않더라도 빼앗을 가치가 있다.
+            if (AIItemEvaluator.IsEscapeItem(item)) utility = Mathf.Max(utility, brain.InventoryManager.HoldValue(item, context));
             float gimmick = brain.InventoryManager.EvaluateGimmicks(item, context);
             float score = utility + gimmick;
 #if UNITY_EDITOR

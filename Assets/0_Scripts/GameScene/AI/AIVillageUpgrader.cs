@@ -1,264 +1,247 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Cysharp.Threading.Tasks;
+using Photon.Pun;
 using UnityEngine;
 using Village;
-using Photon.Pun;
-using Photon.Realtime;
 
+//마을 단계에서 AI의 업그레이드와 상점 이용을 진행한다. 무엇을 할지는 AIVillagePlanner가 결정한다.
 public class AIVillageUpgrader : AILogicModule
 {
-    IVillageManager villageManager;
-    IVillageStatProvider statProvider;
-    VillageSceneManager villageSceneManager;
+    //하루 동안 나무에 들어가는 데미지 중 아이템으로 늘어나는 비율
+    private const float ItemDamageRatio = 1.2f;
+    //규칙 변경 등으로 판단이 끝나지 않는 경우를 막는 상한
+    private const int MaxActions = 60;
 
-    // 건물별 고유 선호도 (기본값)
-    Dictionary<VillageType, float> buildingWeights = new Dictionary<VillageType, float>
-    {
-        { VillageType.Farm, 1.0f },
-        { VillageType.Forge, 0.8f },
-        { VillageType.Shop, 0.7f },
-        { VillageType.Barrier, 0.9f },
-        { VillageType.Mine, 1.2f } // 광산 기본 선호도 가장 높음
-    };
+    private IVillageManager villageManager;
+    private IVillageStatProvider statProvider;
+    private VillageSceneManager villageSceneManager;
 
-    Dictionary<AIResult, int> score = new();
+    private string[] shopOffer;
+    private int shopOfferTurn = -1;
+    private int rerollCount;
 
-    enum AIResult
-    {
-        UpgradeFarm,
-        UpgradeForge,
-        UpgradeShop,
-        UpgradeBarrier,
-        UpgradeMine,
-        BuyItem,
-        None
-    }
-
-    bool hasAttemptedShop = false;
-    private string[] currentShopOffer = null;
-    private int lastShopOfferTurn = -1;
-
-    void SetDependency(IVillageManager manager, IVillageStatProvider statProvider)
-    {
-        this.villageManager = manager;
-        this.statProvider = statProvider;
-    }
+    private CancellationTokenSource villageCts;
 
     public async UniTask EnterVillage()
     {
-        while (VillageSystem.Instance == null)
+        CancelVillage();
+        villageCts = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
+        CancellationToken token = villageCts.Token;
+
+        try
         {
-            await UniTask.Delay(100);
+            await UniTask.WaitUntil(() => VillageSystem.Instance != null, cancellationToken: token);
+            villageManager = VillageSystem.VillageLogic;
+            statProvider = VillageSystem.VillageStat;
+            if (villageSceneManager == null) villageSceneManager = FindFirstObjectByType<VillageSceneManager>();
+
+            Debug.Log($"[AI {brain.MyActorNum}] 마을 업그레이드 단계 진입");
+            await SpendGold(token);
+            Debug.Log($"[AI {brain.MyActorNum}] 마을 업그레이드 완료");
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception e)
+        {
+            //판단에 실패해도 준비 완료를 알려 마을 단계가 멈추지 않게 한다.
+            Debug.LogException(e);
         }
 
-        SetDependency(VillageSystem.VillageLogic, VillageSystem.VillageStat);
-        hasAttemptedShop = false;
+        if (villageSceneManager != null) villageSceneManager.SetPlayerReady(brain.MyActorNum, true);
+    }
 
-        Debug.Log($"[AI {brain.MyActorNum}] 마을 업그레이드 단계 진입");
+    //마을 단계가 끝나면 남은 행동을 중단한다.
+    public void ExitVillage() => CancelVillage();
 
-        if (villageSceneManager == null)
-        {
-            villageSceneManager = FindFirstObjectByType<VillageSceneManager>();
-        }
+    private void OnDestroy() => CancelVillage();
 
-        while (true)
+    private void CancelVillage()
+    {
+        if (villageCts == null) return;
+        villageCts.Cancel();
+        villageCts.Dispose();
+        villageCts = null;
+    }
+
+    private async UniTask SpendGold(CancellationToken token)
+    {
+        AIVillageRules rules = BuildRules();
+        AIVillageWeights weights = AIVillageWeights.Default;
+        PrepareShopOffer();
+
+        for (int i = 0; i < MaxActions; i++)
         {
             AIContext context = brain.GetCurAIStat(brain.MyActorNum);
-            int curGold = villageManager.GetMyGold(brain.MyActorNum);
+            AIVillageState state = BuildState(context, rules);
+            List<AIShopItem> items = BuildShopItems(context, state, rules, out List<int> offerIndices);
+            int rerollCost = statProvider.VillageBalance.GetShopReloadCost(rerollCount);
 
-            AIResult bestAction = AIResult.None;
-            int bestScore = -1;
+            AIVillageChoice choice = AIVillagePlanner.Choose(state, rules, weights, items, rerollCost);
+            if (choice.kind == AIVillageChoiceKind.Done) return;
+            if (!Execute(choice, state, offerIndices)) return;
 
-            for (int i = 0; i <= (int)AIResult.BuyItem; i++)
-            {
-                AIResult potentialResult = (AIResult)i;
-                if (potentialResult == AIResult.BuyItem && hasAttemptedShop) continue;
-
-                int currentScore = CalculateScore(potentialResult, context, curGold);
-                score[potentialResult] = currentScore;
-
-                if (currentScore > bestScore)
-                {
-                    bestScore = currentScore;
-                    bestAction = potentialResult;
-                }
-            }
-
-            if (bestAction == AIResult.None || bestScore <= 0)
-                break;
-
-            if (bestAction == AIResult.BuyItem)
-            {
-                bool bought = await ProcessShopBuy();
-                if (!bought) hasAttemptedShop = true; // 구매 실패 시 이번 페이즈는 포기
-                continue;
-            }
-
-            var buildingType = bestAction switch
-            {
-                AIResult.UpgradeFarm => VillageType.Farm,
-                AIResult.UpgradeForge => VillageType.Forge,
-                AIResult.UpgradeShop => VillageType.Shop,
-                AIResult.UpgradeBarrier => VillageType.Barrier,
-                AIResult.UpgradeMine => VillageType.Mine,
-                _ => VillageType.Mine,
-            };
-
-            Debug.Log($"[AI {brain.MyActorNum}] 업그레이드 선택: {buildingType} (점수: {bestScore})");
-
-            bool success = villageManager.TryUpgradeLevel(buildingType, brain.MyActorNum);
-            if (!success) break;
-
-            await UniTask.Yield();
-        }
-
-        Debug.Log($"[AI {brain.MyActorNum}] 마을 업그레이드 완료");
-
-        if (villageSceneManager != null)
-        {
-            villageSceneManager.SetPlayerReady(brain.MyActorNum, true);
+            //골드 차감이 반영된 뒤 다음 행동을 판단한다.
+            int goldBefore = state.gold;
+            await UniTask.WhenAny(
+                UniTask.WaitUntil(() => villageManager.GetMyGold(brain.MyActorNum) != goldBefore, cancellationToken: token),
+                UniTask.Delay(1000, ignoreTimeScale: true, cancellationToken: token));
+            token.ThrowIfCancellationRequested();
+            if (villageManager.GetMyGold(brain.MyActorNum) == goldBefore) return;
         }
     }
 
-    private async UniTask<bool> ProcessShopBuy()
+    private bool Execute(in AIVillageChoice choice, in AIVillageState state, List<int> offerIndices)
     {
-        if (OfferAuthority.Instance == null) return false;
-
-        int curTurn = PhotonPropertyHelper.GetRoomProp<int>(RoomPropKeys.TurnIndex);
-        if (currentShopOffer == null || lastShopOfferTurn != curTurn)
+        int actor = brain.MyActorNum;
+        switch (choice.kind)
         {
-            int shopLevel = statProvider.GetVillageLevel(VillageType.Shop, brain.MyActorNum) + 1;
-            // AI 브라우징 (nonce 0)
-            currentShopOffer = OfferAuthority.Instance.GetShopOffer(brain.MyActorNum, curTurn + 1, 0, shopLevel);
-            lastShopOfferTurn = curTurn;
+            case AIVillageChoiceKind.Upgrade:
+                Debug.Log($"[AI {actor}] 업그레이드 선택: {choice.building} Lv{state.Level(choice.building) + 2} ({choice.cost}G, 가치 {choice.value:F0})");
+                return villageManager.TryUpgradeLevel(ToVillageType(choice.building), actor);
+
+            case AIVillageChoiceKind.Buy:
+                int index = offerIndices[choice.item];
+                Debug.Log($"[AI {actor}] Buying item: {shopOffer[index]} ({choice.cost}G, 가치 {choice.value:F0})");
+                //AI도 MasterClient가 골드와 인벤토리를 함께 검증해 처리합니다.
+                if (!InventoryAuthority.Instance.TryBuyShopItemForAI(actor, shopOffer[index])) return false;
+                shopOffer[index] = null;
+                return true;
+
+            default:
+                Debug.Log($"[AI {actor}] 상점 새로고침 ({choice.cost}G)");
+                villageManager.AddGold(-choice.cost, actor);
+                rerollCount++;
+                RollShop();
+                return true;
         }
-
-        bool boughtAny = false;
-        // 살 수 있는 아이템 하나 찾기
-        for (int i = 0; i < currentShopOffer.Length; i++)
-        {
-            string itemId = currentShopOffer[i];
-            if (string.IsNullOrEmpty(itemId) || itemId == "Error") continue;
-
-            ItemSO item = ItemDB.Instance.Get(itemId);
-            if (item == null) continue;
-
-            int price = VillageSystem.VillageStat.VillageBalance.GetItemPrice(item.itemClass);
-
-            if (villageManager.GetMyGold(brain.MyActorNum) >= price)
-            {
-                Debug.Log($"[AI {brain.MyActorNum}] Buying item: {itemId} for {price}G");
-
-                // AI도 MasterClient가 골드와 인벤토리를 함께 검증해 처리합니다.
-                if (InventoryAuthority.Instance.TryBuyShopItemForAI(brain.MyActorNum, itemId))
-                {
-                    currentShopOffer[i] = null;
-                    boughtAny = true;
-                }
-
-                await UniTask.Delay(100); // 약간의 대기
-                break;
-            }
-        }
-
-        return boughtAny;
     }
 
-    private int CalculateScore(AIResult potentialResult, AIContext context, int curGold)
+    // ---------- 상점 ----------
+
+    //같은 마을 단계에 다시 들어온 경우 기존 목록과 새로고침 횟수를 유지한다.
+    private void PrepareShopOffer()
     {
-        if (potentialResult == AIResult.None) return -1;
+        int turn = PhotonPropertyHelper.GetRoomProp<int>(RoomPropKeys.TurnIndex);
+        if (shopOffer != null && shopOfferTurn == turn) return;
+        shopOfferTurn = turn;
+        rerollCount = 0;
+        RollShop();
+    }
 
-        // 아이템 구매 점수 (인벤토리가 비어있을 때만 고려)
-        if (potentialResult == AIResult.BuyItem)
+    private void RollShop()
+    {
+        //플레이어의 상점과 같은 레벨 기준을 사용한다.
+        shopOffer = OfferAuthority.Instance == null ? Array.Empty<string>() : OfferAuthority.Instance.GetShopOffer(
+            brain.MyActorNum, shopOfferTurn + 1, rerollCount, statProvider.GetVillageLevel(VillageType.Shop, brain.MyActorNum));
+    }
+
+    private List<AIShopItem> BuildShopItems(in AIContext context, in AIVillageState state, AIVillageRules rules, out List<int> offerIndices)
+    {
+        var items = new List<AIShopItem>();
+        offerIndices = new List<int>();
+        var inventory = ItemInfoSerializer.Decode(context.curInvStr, context.curInvCap);
+        float averageDamage = (rules.minAtk[state.forge] + rules.maxAtk[state.forge]) * 0.5f;
+        for (int i = 0; i < shopOffer.Length; i++)
         {
-            int itemCount = brain.GetPlayerItemCnt(brain.MyActorNum);
-            if (itemCount < context.curInvCap && curGold > 400)
+            if (string.IsNullOrEmpty(shopOffer[i]) || shopOffer[i] == "Error") continue;
+            ItemSO item = ItemDB.Instance.Get(shopOffer[i]);
+            if (item == null || AIItemEvaluator.IsUnimplemented(item)) continue;
+            //나무 회복의 대가로 마을이 무너지는 아이템
+            if (AIItemEvaluator.GetVillageCost(item) >= context.curVillageHP) continue;
+
+            items.Add(new AIShopItem
             {
-                float emptyRatio = 1.0f - ((float)itemCount / context.curInvCap);
-                return (int)(emptyRatio * 50f);
-            }
-            return 0;
+                price = statProvider.VillageBalance.GetItemPrice(item.itemClass),
+                plan = AIItemEvaluator.ToPlanItem(item),
+                shieldGain = AIItemEvaluator.ExpectedShield(item, averageDamage, playerSetting.barrierConversionRate,
+                    state.dailyShield, state.nightDamage, roomSetting),
+                held = ItemInfoSerializer.FindDuplicatedItem(inventory, item.itemId)
+            });
+            offerIndices.Add(i);
         }
+        return items;
+    }
 
-        var buildingType = potentialResult switch
+    // ---------- 상황 정리 ----------
+
+    private AIVillageRules BuildRules()
+    {
+        int count = statProvider.VillageBalance.MaxLevel;
+        var rules = new AIVillageRules
         {
-            AIResult.UpgradeFarm => VillageType.Farm,
-            AIResult.UpgradeForge => VillageType.Forge,
-            AIResult.UpgradeShop => VillageType.Shop,
-            AIResult.UpgradeBarrier => VillageType.Barrier,
-            AIResult.UpgradeMine => VillageType.Mine,
-            _ => VillageType.Mine,
+            maxLevel = count,
+            upgradeCost = new int[count],
+            goldIncome = new int[count],
+            energyIncome = new int[count],
+            armor = new int[count],
+            minAtk = new int[count],
+            maxAtk = new int[count]
         };
-
-        int curLevel = statProvider.GetVillageLevel(buildingType, brain.MyActorNum);
-        int upgradeCost = statProvider.GetLevelUpgradedCost(buildingType, curLevel);
-        if (upgradeCost > curGold || upgradeCost <= 0) return -1;
-
-        float score = 50f; // 기본 점수
-
-        // 건물별 고유 가중치 적용
-        if (buildingWeights.TryGetValue(buildingType, out float weight))
+        for (int level = 0; level < count; level++)
         {
-            score *= weight;
+            rules.upgradeCost[level] = statProvider.GetLevelUpgradedCost(VillageType.Mine, level);
+            rules.goldIncome[level] = level == 0 ? playerSetting.initialDayGoldIncome : statProvider.GetGoldIncomePerDay(level);
+            rules.energyIncome[level] = Mathf.Min(statProvider.GetEnergyIncomePerDay(level), statProvider.GetMaxEnergy(level));
+            rules.armor[level] = statProvider.GetBarrierArmor(level);
+            (rules.minAtk[level], rules.maxAtk[level]) = statProvider.GetAxeRangeDamage(level);
         }
-
-        float waveProgress = (float)context.curWaveCnt / Mathf.Max(1, context.maxWaveCnt);
-        bool isEarlyGame = waveProgress < 0.35f;
-
-        switch (buildingType)
-        {
-            case VillageType.Mine:
-                // 광산: 초반 경제의 핵심. 
-                // 초반일수록, 현재 레벨이 낮을수록 점수 폭등
-                float mineEarlyBonus = isEarlyGame ? 150f : 60f;
-                score += (1.0f - waveProgress) * mineEarlyBonus;
-                if (curLevel < 2) score += 50f; // 최우선 2레벨 달성 유도
-                break;
-
-            case VillageType.Farm:
-                // 농장: 기력이 부족하면 아이템 사용이 불가능함.
-                // if (context.curMaxEnergy < 50) score += 60f;
-                float energyLackRatio = 1.0f - ((float)context.curEnergy / Mathf.Max(1, context.curMaxEnergy));
-                score += energyLackRatio * 40f;
-                break;
-
-            case VillageType.Forge:
-                // 대장간: 나무를 잡기 위한 공격력. 후반으로 갈수록 중요.
-                // 절대 HP가 아닌 진행률 기반으로 판단
-                score += waveProgress * 80f;
-                // 나무 체력이 많이 남았을 때 보너스 (비율로 계산)
-                // 평균 10000 HP 기준 0~40점
-                float treeHpFactor = Mathf.Clamp01(context.curTreeHP / 10000f);
-                score += treeHpFactor * 40f;
-                break;
-
-            case VillageType.Barrier:
-                // 방벽: 생존을 위한 최후의 수단.
-                float villageHpRatio = Mathf.Clamp01(context.curVillageHP / playerSetting.villageHP);
-                if (villageHpRatio < 0.5f) score += (1.0f - villageHpRatio) * 150f;
-                // 나무 공격은 마을 페이즈가 끝난 뒤에 들어오므로, 지금 올린 방벽이 오늘 밤부터 적용된다.
-                float expectedNightDamage = Mathf.Max(0f, context.curTreeToxicDmg - context.TotalDefence);
-                if (expectedNightDamage > 0f) score += 50f;
-                if (expectedNightDamage >= context.curVillageHP) score += 200f;
-                break;
-
-            case VillageType.Shop:
-                // 시장: 좋은 아이템 확률 증가. 중반 이후 효율 발생.
-                score += waveProgress * 70f;
-                if (curGold > 1200) score += 30f;
-                break;
-        }
-
-        // 레벨이 높아질수록 비용 대비 효율을 고려해 점수 감쇠
-        // (한 우물만 파는 것보다 골고루 올리는 것이 이득이 되도록)
-        score -= (curLevel * 35f);
-
-        return (int)Mathf.Max(0, score);
+        return rules;
     }
 
-    public void ExitVillage()
+    private AIVillageState BuildState(in AIContext context, AIVillageRules rules)
     {
+        int actor = brain.MyActorNum;
+        int opponent = PhotonNetwork.LocalPlayer.ActorNumber;
+        int forge = statProvider.GetVillageLevel(VillageType.Forge, actor);
+        int farm = statProvider.GetVillageLevel(VillageType.Farm, actor);
+        float average = (rules.minAtk[forge] + rules.maxAtk[forge]) * 0.5f;
+        float opponentAverage = (context.oppMinAtk + PhotonPropertyHelper.GetPlayerProp<int>(opponent, PlayerPropKeys.MaxAtkPow)) * 0.5f;
+        int[] turnOrder = PhotonPropertyHelper.GetRoomProp<int[]>(RoomPropKeys.TurnOrder);
+        var inventory = ItemInfoSerializer.Decode(context.curInvStr, context.curInvCap);
 
+        return new AIVillageState
+        {
+            gold = villageManager.GetMyGold(actor),
+            mine = statProvider.GetVillageLevel(VillageType.Mine, actor),
+            forge = forge,
+            shop = statProvider.GetVillageLevel(VillageType.Shop, actor),
+            farm = farm,
+            barrier = statProvider.GetVillageLevel(VillageType.Barrier, actor),
+            goldIncome = PhotonPropertyHelper.GetPlayerProp(actor, PlayerPropKeys.DayGoldIncome, playerSetting.initialDayGoldIncome),
+
+            villageHP = context.curVillageHP,
+            maxVillageHP = playerSetting.villageHP,
+            nightDamage = context.curTreeToxicDmg,
+            damageGrowth = roomSetting.poisonDamageIncreasePerDay,
+            maxNightDamage = roomSetting.maxPoisonDamage,
+            shield = context.curVillageBarrier,
+            dailyShield = average * context.maxWaveCnt * playerSetting.barrierConversionRate,
+
+            treeHP = context.curTreeHP,
+            dailyTreeDamage = (average + opponentAverage) * context.maxWaveCnt * ItemDamageRatio,
+
+            firstTomorrow = turnOrder != null && turnOrder.Length > 0 && turnOrder[0] == actor,
+            //상대의 마을 행동은 알 수 없으므로 현재 레벨의 내일 기력으로 가정한다.
+            opponent = AIItemEvaluator.BuildFighter(context.oppMinAtk,
+                PhotonPropertyHelper.GetPlayerProp<int>(opponent, PlayerPropKeys.MaxAtkPow),
+                PhotonPropertyHelper.GetPlayerProp<int>(opponent, PlayerPropKeys.EnergyIncome), context.curOppVillageHp,
+                context.curOppInvStr, PhotonPropertyHelper.GetRoomProp<int>(ItemPropKeys.INV_CAPACITY(opponent))),
+            //농장을 올리면 더 비싼 아이템도 쓸 수 있으므로 기력으로 미리 거르지 않는다.
+            items = AIItemEvaluator.CollectPlanItems(int.MaxValue, context.curVillageHP, context.curInvStr, context.curInvCap),
+            freeSlots = context.curInvCap - ItemInfoSerializer.GetItemCntInInv(inventory)
+        };
     }
+
+    private static VillageType ToVillageType(AIVillageBuilding building) => building switch
+    {
+        AIVillageBuilding.Mine => VillageType.Mine,
+        AIVillageBuilding.Forge => VillageType.Forge,
+        AIVillageBuilding.Shop => VillageType.Shop,
+        AIVillageBuilding.Farm => VillageType.Farm,
+        _ => VillageType.Barrier
+    };
 }

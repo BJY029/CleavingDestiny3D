@@ -29,6 +29,8 @@ public struct AIContext
 
     public int curEnergyIncome;
     public int oppMinAtk;
+    //오늘 내 차례가 다시 오는지 여부
+    public bool hasLaterTurnToday;
     public AIAttackState attack;
 
     //밤 피해를 막는 총 방어력
@@ -165,7 +167,25 @@ public class AIBrain : MonoBehaviourPunCallbacks
             defence = context.TotalDefence,
             remainingAttacks = Mathf.Max(1, context.maxWaveCnt - context.curWaveCnt)
         };
+        context.hasLaterTurnToday = context.curWaveCnt < context.maxWaveCnt - 1;
+        context.attack.me = BuildNextFighter(context, context.curEnergy);
+
+        //상대의 다음 턴이 내일이면 기력은 일일 수급량으로 바뀐다.
+        int[] turnOrder = GetValue<int[]>(props, RoomPropKeys.TurnOrder);
+        bool opponentActsToday = context.hasLaterTurnToday || (turnOrder != null && turnOrder.Length > 0 && turnOrder[0] == aiNum);
+        context.attack.opponent = AIItemEvaluator.BuildFighter(context.oppMinAtk,
+            PhotonPropertyHelper.GetPlayerProp<int>(OppActNum, PlayerPropKeys.MaxAtkPow),
+            PhotonPropertyHelper.GetPlayerProp<int>(OppActNum, opponentActsToday ? PlayerPropKeys.Energy : PlayerPropKeys.EnergyIncome),
+            context.curOppVillageHp, context.curOppInvStr, GetValue<int>(props, ItemPropKeys.INV_CAPACITY(OppActNum)));
         return context;
+    }
+
+    //이번 턴이 끝난 뒤, 내 다음 턴의 공격 능력. excludeItemId는 이번에 사용할 아이템
+    public static AIFighter BuildNextFighter(in AIContext context, int energyAfterUse, string excludeItemId = null)
+    {
+        return AIItemEvaluator.BuildFighter(context.attack.minAtk, context.attack.maxAtk,
+            context.hasLaterTurnToday ? energyAfterUse : context.curEnergyIncome,
+            context.curVillageHP, context.curInvStr, context.curInvCap, excludeItemId);
     }
 
     //현재 적용된 상태들을 소모하지 않고 이번 공격의 배수/덮어쓰기/전환율을 조회한다.
