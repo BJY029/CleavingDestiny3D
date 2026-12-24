@@ -3,15 +3,34 @@ using TMPro;
 using System;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
+using UnityEngine.Serialization;
 using Option;
+using PrimeTween;
 
 public class ShopUIManager : MonoBehaviour
 {
+    private enum ShopTab { Axe, Character, Emote }
+
     public static ShopUIManager Instance;
+
+    // StatsPanelController의 탭/등장 연출과 동일한 값
+    private static readonly Color ActiveTabBgColor = new Color(0.086f, 0.133f, 0.220f, 0.85f);
+    private static readonly Color InactiveTabBgColor = new Color(0.051f, 0.082f, 0.141f, 0.45f);
+    private static readonly Color ActiveTabTextColor = new Color(0.914f, 0.824f, 0.333f, 1f);
+    private static readonly Color InactiveTabTextColor = new Color(0.722f, 0.698f, 0.651f, 1f);
+    private const float EntranceDuration = 0.18f;
+    private const float EntranceOffsetY = -12f;
 
     [Header("Shop Button")]
     [SerializeField] private Button AxeShopButton;
     [SerializeField] private Button CharacterShopButton;
+    [SerializeField] private Button emoteShopButton;
+    [SerializeField] private GameObject axeTabIndicator;
+    [SerializeField] private GameObject characterTabIndicator;
+    [SerializeField] private GameObject emoteTabIndicator;
+    [SerializeField] private TextMeshProUGUI axeTabLabel;
+    [SerializeField] private TextMeshProUGUI characterTabLabel;
+    [SerializeField] private TextMeshProUGUI emoteTabLabel;
 
     [Header("Branch Info")]
     [SerializeField] private TextMeshProUGUI branchCountText;
@@ -23,14 +42,18 @@ public class ShopUIManager : MonoBehaviour
     [SerializeField] private GameObject BackGround;
     [SerializeField] private GameObject AxeShop;
     [SerializeField] private GameObject CharacterShop;
+    [SerializeField] private GameObject emoteShop;
+    [SerializeField] private RectTransform panelRectTransform;
+    [SerializeField] private CanvasGroup panelCanvasGroup;
 
     [Header("Exit")]
-    [SerializeField] private Button AxeShopExitBtn;
-    [SerializeField] private Button CharacterShopExitBtn;
+    [FormerlySerializedAs("AxeShopExitBtn")]
+    [SerializeField] private Button exitButton;
 
     public bool IsShopOpen => BackGround != null && BackGround.activeSelf;
 
     private UGSManager wallet;
+    private Sequence entranceSequence;
 
     private void UpdateCoinBalance()
     {
@@ -52,6 +75,7 @@ public class ShopUIManager : MonoBehaviour
     {
         PlayerProfile.OnBranchCountChanged -= UpdateBranchCount;
         if (wallet != null) wallet.WalletChanged -= UpdateCoinBalance;
+        if (entranceSequence.isAlive) entranceSequence.Stop();
     }
 
     private void Awake()
@@ -64,17 +88,13 @@ public class ShopUIManager : MonoBehaviour
 
         Instance = this;
 
-        AxeShop.SetActive(true);
-        CharacterShop.SetActive(false);
+        ShowTab(ShopTab.Axe);
 
-        AxeShopButton.interactable = false;
-        CharacterShopButton.interactable = true;
+        exitButton.onClick.AddListener(ExitShopUI);
 
-        AxeShopExitBtn.onClick.AddListener(ExitShopUI);
-        CharacterShopExitBtn.onClick.AddListener(ExitShopUI);
-
-        AxeShopButton.onClick.AddListener(ChangeShop_Character_Axe);
-        CharacterShopButton.onClick.AddListener(ChangeShop_Axe_Character);
+        AxeShopButton.onClick.AddListener(() => SelectTab(ShopTab.Axe));
+        CharacterShopButton.onClick.AddListener(() => SelectTab(ShopTab.Character));
+        emoteShopButton.onClick.AddListener(() => SelectTab(ShopTab.Emote));
     }
 
     private void OnDestroy()
@@ -118,11 +138,13 @@ public class ShopUIManager : MonoBehaviour
     public void EnterShopUI()
     {
         BackGround.SetActive(true);
+        PlayEntrance();
         KeyInteractManager.Instance?.PushMenuAction(ExitShopUI);
     }
 
     public void ExitShopUI()
     {
+        if (entranceSequence.isAlive) entranceSequence.Stop();
         if (BackGround != null)
         {
             BackGround.SetActive(false);
@@ -131,21 +153,40 @@ public class ShopUIManager : MonoBehaviour
         KeyInteractManager.Instance?.RemoveMenuAction(ExitShopUI);
     }
 
-    public void ChangeShop_Axe_Character()
+    private void SelectTab(ShopTab tab)
     {
-        AxeShopButton.interactable = true;
-        CharacterShopButton.interactable = false;
-
-        AxeShop.SetActive(false);
-        CharacterShop.SetActive(true);
+        AudioManager.Instance?.PlaySfx2D("ui_button");
+        ShowTab(tab);
     }
 
-    public void ChangeShop_Character_Axe()
+    private void ShowTab(ShopTab tab)
     {
-        AxeShopButton.interactable = false;
-        CharacterShopButton.interactable = true;
+        AxeShop.SetActive(tab == ShopTab.Axe);
+        CharacterShop.SetActive(tab == ShopTab.Character);
+        emoteShop.SetActive(tab == ShopTab.Emote);
 
-        AxeShop.SetActive(true);
-        CharacterShop.SetActive(false);
+        SetTabVisual(AxeShopButton, axeTabIndicator, axeTabLabel, tab == ShopTab.Axe);
+        SetTabVisual(CharacterShopButton, characterTabIndicator, characterTabLabel, tab == ShopTab.Character);
+        SetTabVisual(emoteShopButton, emoteTabIndicator, emoteTabLabel, tab == ShopTab.Emote);
+    }
+
+    private static void SetTabVisual(Button tab, GameObject indicator, TextMeshProUGUI label, bool active)
+    {
+        tab.interactable = !active;
+        tab.image.color = active ? ActiveTabBgColor : InactiveTabBgColor;
+        indicator.SetActive(active);
+        label.color = active ? ActiveTabTextColor : InactiveTabTextColor;
+    }
+
+    private void PlayEntrance()
+    {
+        if (entranceSequence.isAlive) entranceSequence.Stop();
+
+        panelCanvasGroup.alpha = 0f;
+        panelRectTransform.anchoredPosition = new Vector2(0f, EntranceOffsetY);
+
+        entranceSequence = Sequence.Create(useUnscaledTime: true)
+            .Group(Tween.Alpha(panelCanvasGroup, 1f, EntranceDuration, Ease.OutCubic, useUnscaledTime: true))
+            .Group(Tween.UIAnchoredPositionY(panelRectTransform, 0f, EntranceDuration, Ease.OutCubic, useUnscaledTime: true));
     }
 }

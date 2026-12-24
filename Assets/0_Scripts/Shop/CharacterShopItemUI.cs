@@ -55,6 +55,16 @@ public class CharacterShopItemUI : MonoBehaviour
                 SetEquippedState();
                 break;
         }
+
+        UpdateLabelAlpha(buyButton);
+        UpdateLabelAlpha(equipButton);
+    }
+
+    // 버튼 틴트는 배경 이미지에만 적용되므로 비활성 상태를 글자에도 반영합니다.
+    private static void UpdateLabelAlpha(Button button)
+    {
+        var label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (label != null) label.alpha = button.interactable ? 1f : 0.4f;
     }
 
     private void SetLockState()
