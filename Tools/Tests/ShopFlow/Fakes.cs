@@ -41,12 +41,13 @@ namespace UnityEngine
         public bool activeInHierarchy = true;
         public void SetActive(bool active) => activeInHierarchy = active;
     }
-    public class Transform : Object { }
+    public class Transform : Object { public void SetSiblingIndex(int index) { } }
     public class Sprite : Object { }
     public class MonoBehaviour : Object
     {
-        public GameObject gameObject = new();
+        public GameObject gameObject = new(); public Transform transform = new();
         public bool isActiveAndEnabled => gameObject.activeInHierarchy;
+        public T GetComponentInChildren<T>(bool includeInactive) where T : class => null;
     }
     public class SerializeField : Attribute { }
     public class HeaderAttribute(string name) : Attribute { }
@@ -63,7 +64,7 @@ namespace UnityEngine
 }
 namespace TMPro
 {
-    public class TextMeshProUGUI : UnityEngine.MonoBehaviour { public string text; }
+    public class TextMeshProUGUI : UnityEngine.MonoBehaviour { public string text; public float alpha = 1f; }
 }
 namespace UnityEngine.UI
 {

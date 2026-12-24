@@ -34,6 +34,11 @@ public static class PlayerSaveDataValidator
 
         if (string.IsNullOrWhiteSpace(data.equippedCharacterSkinId)) data.equippedCharacterSkinId = null;
 
+        // 빈 목록은 "변경한 적 없음"을 뜻하므로 그대로 둔다.
+        data.emoteLoadout ??= new List<string>();
+        if (data.emoteLoadout.Count > 0)
+            data.emoteLoadout = new List<string>(EmoteLoadout.Normalize(data.emoteLoadout));
+
         data.stats ??= new PlayerStatsData();
         data.stats.EnsureInitializedAndSanitize();
         return true;

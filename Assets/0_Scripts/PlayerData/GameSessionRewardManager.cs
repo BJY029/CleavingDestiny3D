@@ -10,6 +10,8 @@ public static class GameSessionRewardManager
     public static int LastEarnedBranchCount { get; private set; }
     public static int LastTotalBranchCount { get; private set; }
     public static int LastEarnedCoins { get; private set; }
+    // LastEarnedCoins에 포함된 첫 승 보너스
+    public static int LastFirstWinBonusCoins { get; private set; }
     public static event Action RewardStateChanged;
 
     private static string settlementId;
@@ -27,6 +29,7 @@ public static class GameSessionRewardManager
         RewardError = null;
         LastEarnedBranchCount = 0;
         LastEarnedCoins = 0;
+        LastFirstWinBonusCoins = 0;
         LastTotalBranchCount = PlayerProfile.BranchCount;
         if (subscribedManager != null) subscribedManager.RewardSettled -= OnRewardSettled;
         subscribedManager = UGSManager.Instance;
@@ -80,6 +83,7 @@ public static class GameSessionRewardManager
         IsRewardConfirmed = true;
         LastEarnedBranchCount = response.awardedSticks;
         LastEarnedCoins = response.awardedCoins;
+        LastFirstWinBonusCoins = response.firstWinBonusCoins;
         LastTotalBranchCount = response.sticks;
         RewardError = response.accepted ? null : "보상 미지급: " + response.rejectionReason;
         GameSessionData.Clear();

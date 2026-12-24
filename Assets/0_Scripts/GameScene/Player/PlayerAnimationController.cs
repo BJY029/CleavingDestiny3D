@@ -3,7 +3,7 @@ using Photon.Pun;
 using System;
 using Random = UnityEngine.Random;
 
-public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
+public partial class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
 {
     [Header("Animation Settings")]
     [SerializeField] private Animator animator; // 플레이어 애니메이터
@@ -36,6 +36,7 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
     public static readonly int HashSpeedZ = Animator.StringToHash("Speed_Z");
     public static readonly int HashHitReady = Animator.StringToHash("HitReady");
     public static readonly int HashHit = Animator.StringToHash("Hit");
+
     int firstPersonLayer;
 
     private PlayerController playerController;
@@ -76,6 +77,8 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
             firstPersonLayer = LayerMask.NameToLayer("FirstPersonItem"); // "FirstPerson" 레이어 인덱스 저장
             axeOriginalLayer = axeTransform.gameObject.layer; // 도끼의 원래 레이어 저장
         }
+
+        InitializeEmote();
 
         Transform cameraAnimationPivot = null;
         if (playerCamera != null)
@@ -430,10 +433,14 @@ public class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
             animator.SetLookAtPosition(gazePoint);
         }
 
-        if (enableIK && leftHandTarget != null && leftHandWeight > 0f)
+        ApplyAxeHandoffHandOffset();
+
+        float handBlend = UpdateEmoteHandIKBlend();
+        float handWeight = enableIK ? leftHandWeight * handBlend : 0f;
+        if (leftHandTarget != null && handWeight > 0f)
         {
-            animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, leftHandWeight);
-            animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, leftHandWeight);
+            animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, handWeight);
+            animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, handWeight);
             animator.SetIKPosition(AvatarIKGoal.LeftHand, leftHandTarget.position);
 
             Quaternion targetRotation = leftHandTarget.rotation * Quaternion.Euler(leftHandRotOffset);
