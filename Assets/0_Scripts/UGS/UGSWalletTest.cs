@@ -126,7 +126,7 @@ public class UGSWalletTest : MonoBehaviour
     private void LogResponse(UGSManager.WalletResponse response)
     {
         if (response == null) throw new System.InvalidOperationException("정산 응답이 없습니다.");
-        Finish($"accepted={response.accepted}, +coins={response.awardedCoins}, +sticks={response.awardedSticks}\n" +
+        Finish($"accepted={response.accepted}, +coins={response.awardedCoins} (첫 승 보너스 {response.firstWinBonusCoins}), +sticks={response.awardedSticks}\n" +
             $"잔액 coins={response.coins}, sticks={response.sticks}\n" +
             $"ID={response.settlementId}, reason={response.rejectionReason}");
     }

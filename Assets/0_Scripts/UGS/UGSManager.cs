@@ -27,6 +27,8 @@ public class UGSManager : MonoSingleton<UGSManager>
         public int coins = -1;
         public int sticks = -1;
         public int awardedCoins, awardedSticks;
+        // awardedCoins에 이미 포함된 첫 승 보너스입니다. 첫 승이 아니면 0입니다.
+        public int firstWinBonusCoins;
         // 보상 정산 응답에는 없을 수 있으므로 누락 시 기존 구매 목록을 유지합니다.
         public string[] ownedItems;
     }
@@ -221,7 +223,8 @@ public class UGSManager : MonoSingleton<UGSManager>
     private void ApplyWallet(WalletResponse response)
     {
         if (response == null || !response.ready || response.coins < 0 || response.sticks < 0 ||
-            response.awardedCoins < 0 || response.awardedSticks < 0)
+            response.awardedCoins < 0 || response.awardedSticks < 0 ||
+            response.firstWinBonusCoins < 0 || response.firstWinBonusCoins > response.awardedCoins)
             throw new InvalidOperationException("Invalid wallet response.");
 
         SaveManager.Initialize();

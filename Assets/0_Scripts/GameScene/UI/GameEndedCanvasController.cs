@@ -10,10 +10,26 @@ public class GameEndedCanvasController : MonoBehaviour
 
     private void RefreshReward()
     {
+        RefreshCoinReward();
         if (EarnedBranchCountText == null) return;
         EarnedBranchCountText.text = GameSessionRewardManager.RewardError ??
             (GameSessionRewardManager.IsRewardPending ? "정산 중…" :
                 GameSessionRewardManager.LastEarnedBranchCount.ToString());
+    }
+
+    private void RefreshCoinReward()
+    {
+        bool confirmed = GameSessionRewardManager.IsRewardConfirmed;
+        if (EarnedCoinCountText != null)
+            EarnedCoinCountText.text = confirmed ? GameSessionRewardManager.LastEarnedCoins.ToString("N0") : "-";
+
+        if (FirstWinBonusText == null) return;
+        int bonus = GameSessionRewardManager.LastFirstWinBonusCoins;
+        bool showBonus = confirmed && bonus > 0;
+        FirstWinBonusText.gameObject.SetActive(showBonus);
+        if (showBonus)
+            FirstWinBonusText.text = LocalizationManager.Instance.GetFormatText(
+                CSV_Type.UI, "UI_Result_FirstWinBonus", bonus.ToString("N0"));
     }
 
     private void Awake()
@@ -38,6 +54,10 @@ public class GameEndedCanvasController : MonoBehaviour
 
     [Header("Earned Branchs")]
     public TextMeshProUGUI EarnedBranchCountText;
+
+    [Header("Earned Coins")]
+    public TextMeshProUGUI EarnedCoinCountText;
+    public TextMeshProUGUI FirstWinBonusText;
 
     //게임 종료 UI 출력
     public void SetGameEndedCanvas(MatchResultType state, MatchResultReason reason)
