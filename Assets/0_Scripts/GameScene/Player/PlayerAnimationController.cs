@@ -248,6 +248,8 @@ public partial class PlayerAnimationController : MonoBehaviourPun, IAnimNotify
 
     private void LateUpdate()
     {
+        // 상대와 AI의 이모트에도 적용되도록 아래 return보다 먼저 호출한다.
+        UpdateEmoteAxe();
         UpdateStrike();
         if (isAI || !firstPersonTweenAnimator || !playerCamera || !photonView.IsMine) return;
         bool preparing = strikeQueued || animator.GetBool(HashHitReady);

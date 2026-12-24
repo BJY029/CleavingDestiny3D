@@ -258,7 +258,7 @@ public partial class PlayerAnimationController
         emoteRootWasActive = emoteActive;
     }
 
-    private void LateUpdate()
+    private void UpdateEmoteAxe()
     {
         if (animator == null || axeTransform == null || axeStowParent == null) return;
 
