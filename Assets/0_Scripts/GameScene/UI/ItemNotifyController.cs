@@ -57,7 +57,7 @@ public class ItemNotifyController : MonoBehaviour
 			ToName = GameManager.ResolvePlayerNickname(ToPlayer, $"Player{ToPlayer.ActorNumber}");
 		}
 
-		NickName.text = ToName + " stole " + FromName + "'s item!";
+		NickName.text = string.Format(LocalizationManager.Instance.GetText(CSV_Type.UI, UI_CSV.UI_ItemNotify_Stolen), ToName, FromName);
 		ItemSprite.sprite = AtlasManager.instance.GetItemSprite(item.itemId);
 		Title.text = "";
 		ItemName.text = LocalizationManager.Instance.GetText(CSV_Type.Item, item.displayName_ID);

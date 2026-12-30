@@ -8,7 +8,7 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 using Cysharp.Threading.Tasks;
 using Unity.InferenceEngine.Tokenization.PostProcessors.Templating;
 
-public enum Language { KR, EN }
+public enum Language { KR, EN, JP }
 public enum CSV_Type { UI, Item, Preload, Village, Option, Mission, GuideBook, Shop, Story, Tutorial, Play, MatchmakingTips, Emote }
 
 public class LocalizationManager : MonoBehaviour
@@ -475,6 +475,7 @@ public class LocalizationManager : MonoBehaviour
 		{
 			Language.KR => "한국어",
 			Language.EN => "English",
+			Language.JP => "日本語",
 			_ => lang.ToString(),
 		};
 	}

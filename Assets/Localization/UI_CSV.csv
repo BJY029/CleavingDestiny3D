@@ -1,172 +1,173 @@
-ID,KR,EN
-UI_ItemTooltip_Common,Common,Common
-UI_ItemTooltip_Hero,Hero,Hero
-UI_ItemTooltip_Rare,Rare,Rare
-UI_ItemTooltip_Legendary,Legendary,Legendary
-UI_ItemTooltip_Energy,소모 기력  {0},Energy cost  {0}
-UI_Status_TurnEnd,효과를 받은 플레이어의 턴 종료 시 종료,Expires at the end of the affected player's turn.
-UI_Status_TurnEndsRemaining,효과를 받은 플레이어의 턴이 {0}번 끝나면 종료,Expires after {0} more turn endings of the affected player.
-UI_Status_VillageEnd,마을 단계 시작 시 종료,Expires when the village phase begins.
-UI_Status_VillageConsumed,마을 단계 시작 시 발동 후 종료,Triggers and expires when the village phase begins.
-UI_Status_AttackConsumed,다음 공격 시 발동 후 소모,Triggers and is consumed on the next attack.
-UI_Status_ConversionConsumed,방어막 전환 효과 발동 시 소모,Consumed when its barrier conversion effect activates.
-UI_Status_UntilTriggered,효과가 발동할 때까지 유지,Remains until its effect activates.
-UI_ItemUse_Unavailable,이 아이템은 사용할 수 없습니다.,This item is unavailable.
-UI_ItemUse_DayOnly,낮 행동 단계에서만 사용할 수 있습니다.,Available during the daytime action phase only.
-UI_ItemUse_NotYourTurn,내 턴에만 사용할 수 있습니다.,Available on your turn only.
-UI_ItemUse_EnergyMissing,기력 {0} 부족,Need {0} more energy.
-UI_ItemUse_TurnUsed,이번 턴에 이미 사용했습니다.,Already used this turn.
-UI_ItemUse_DayUsed,오늘 이미 사용했습니다.,Already used today.
-UI_ItemUse_GameUsed,이번 게임에서 이미 사용했습니다.,Already used this match.
-UI_ItemUse_NoTarget,사용할 수 있는 대상이 없습니다.,No valid target is available.
-UI_ItemUse_NeedSacrifice,희생할 다른 아이템이 필요합니다.,Another item is required as a sacrifice.
-UI_ItemUse_ReinforcedLockActive,이미 강화 잠금장치가 적용되어 있습니다.,Reinforced Lock is already active.
-UI_PWF_CreateRoom,방 만들기,Create Room
-UI_PWF_JoinRoom,참가,Join
-UI_PWF_CodePlaceholder,초대코드 입력...,Enter invite code...
-UI_PWF_RoomCode,초대코드,Invite Code
-UI_PWF_Player,플레이어,Player
-UI_PWF_PlayerName,플레이어 {0},Player {0}
-UI_PWF_CodeCopied,초대코드가 복사되었습니다.,Invite code copied to clipboard.
-UI_PWF_ConnectionRequired,서버 연결을 확인한 뒤 다시 시도해 주세요.,Check your server connection and try again.
-UI_PWF_CreateRequestFailed,방 생성 요청을 보내지 못했습니다. 다시 시도해 주세요.,Could not send the room creation request. Please try again.
-UI_PWF_NotFriendRoom,초대코드 방이 아닙니다.,This is not a friend room.
-UI_PWF_CreateFailed,방을 생성하지 못했습니다. 다시 시도해 주세요.,Could not create the room. Please try again.
-UI_PWF_RoomFull,이미 가득 찬 방입니다.,This room is full.
-UI_PWF_RoomClosed,이미 시작되었거나 닫힌 방입니다.,This room has already started or is closed.
-UI_PWF_JoinFailed,방에 입장하지 못했습니다. 초대코드를 확인해 주세요.,Could not join the room. Please check the invite code.
-UI_PWF_Removed,방에서 퇴장되었습니다. 10초 후 다시 입장할 수 있습니다.,You have been kicked. You can rejoin after 10 seconds.
-UI_PWF_RejoinCooldown,강퇴 후 10초 동안은 해당 방에 다시 입장할 수 없습니다.,You cannot rejoin this room for 10 seconds after being kicked.
-UI_PWF_HostLeft,방장이 나가 방이 종료되었습니다.,The host left. The room has been closed.
-UI_PWF_Disconnected,서버 연결이 끊어졌습니다. 연결 후 다시 시도해 주세요.,Disconnected from the server. Please reconnect and try again.
-UI_PWF_CodeRequired,초대코드를 입력해 주세요.,Please enter an invite code.
-UI_PWF_JoinRequestFailed,입장 요청을 보내지 못했습니다. 다시 시도해 주세요.,Could not send the join request. Please try again.
-UI_Load_Finding,상대 찾는 중,Looking for an opponent
-UI_Load_Waiting,상대 기다리는 중,Waiting for opponent
-UI_Load_MatchSuccess,매칭 성공! 게임에 입장합니다.,Matching success! Enter the game.
-UI_Load_Loading,로딩 중,Loading Scene
-UI_BranchDesc_1,나뭇가지 하나를 고르세요,Pick a stick
-UI_BranchDesc_2,나뭇가지 길이에 따라 게임 진행 순서가 결정됩니다.,The player with the longest stick goes first
-UI_PlayerHIT,'{0}'를 눌러 나무 베기,Press '{0}' to Cut Tree
-UI_PlayerHIT2,'{0}'를 눌러 나무 베기\n다른 키를 눌러 공격 취소,Press '{0}' to Cut Tree\nPress other key to cancel attack
-UI_PlayerSpace,'스페이스 바'로 상호작용,'Spacebar' to interact
-UI_PlayerNotHIT,내 차례가 아닙니다.,Not my Turn.
-UI_ItemNotify_Title,아이템이 사용되었습니다!,Item has been used!
-UI_ItemSacrifice_Title,바칠 제물을 선택하세요.,Choose an item to sacrifice.
-UI_ItemSacrifice_TableDesc,공격력 감소량,Reduction amount
-UI_ItemBet_Req_Title,기력을 배팅하세요!,Bet your energy!
-UI_ItemBet_Req_Desc1,배팅 가능한 기력,Bettable energy
-UI_ItemBet_Req_Desc2,배팅할 기력,Energy to bet
-UI_ItemBet_Rec_Title,요청 수신,Request Received
-UI_ItemBet_Rec_Desc1,배팅된 기력량,Wagered amount
-UI_ItemBet_Rec_Desc2,요청을 수락하시겠습니까?,Would you like to accept?
-UI_ItemBet_Rec_Desc3,거절 시 요청자가 얻는 기력,The energy the requester\ngains when refusing
-UI_ItemBet_Rec_Desc4,패배 시 부족한 기력은 마을 체력 피해로 전환됩니다,On defeat, missing energy damages Village HP.
-UI_ItemBet_W_Title,상대방 기다리는 중...,Waiting for Player...
-UI_ItemBet_W_Desc1,상대방이 거절 시 얻는 기력,Amount of energy gained when the target refuses
-UI_ItemBet_W_Desc2,상대방이 배팅 금액 설정 중,Opponent is setting the betting amount
-UI_LogWood_MyTurn,내 차례,My Turn
-UI_LogWood_OpTurn,상대 차례,Opponent's Turn
-UI_LogWood_Interact,'{0}'로 상호작용,Press '{0}' to interact
-UI_LogWood_Wait,상대 기다리는 중,Waiting for an opponent
-UI_LogWood_Result_Win_Title,승리!,Win!
-UI_LogWood_Result_Lose_Title,패배,Lose
-UI_LogWood_Result_Win_Desc,상대방이 나무 쪼개기를 실패했습니다.,Opponent failed to chop wood.
-UI_LogWood_Result_Lose_Desc,나무 쪼개기를 실패했습니다...,Failed to chop wood...
-UI_Warning_Energy,기력이 부족합니다.,Not enough energy
-UI_Warning_VillageHP,마을 체력이 충분하지 않습니다.,Not enough Village health.
-UI_Warning_FullInv,인벤토리가 가득찼습니다.,Full Inventory
-UI_Warning_NotEnoughItem,아이템 수가 부족합니다.,Not enough items.
-UI_Warning_UnclaimedItem,아이템을 먼저 선택해 주세요!,Please select an item first!
-UI_Warning_NotAvaiable,더 이상 사용 불가합니다.,Item use is blocked.
-UI_Item_LockPick_Warning,락픽이 없습니다.,There are no lockpicks.
-UI_Item_LockPick_Has,락픽 갯수,Number of lock picks
-UI_Exit_Resume,계속하기,Resume
-UI_Exit_Option,옵션,Options
-UI_Exit_Lobby,로비로 나가기,Back To Lobby
-UI_Exit_Game,게임 나가기,Quit Game
-UI_Exit_Warning,진행 중인 게임을 포기하고 항복하시겠습니까?,Surrender and forfeit the match?
-UI_Exit_Warning_Exit,항복하고 나가기,Surrender & Leave
-UI_Exit_Warning_Cancel,계속하기,Resume Match
-UI_Exit_Guide,게임 가이드,Game Guide
-UI_Load_ReturningToLobby,로비로 복귀중,Returning to Lobby
-UI_Result_Win,승리,VICTORY
-UI_Result_Loss,패배,DEFEAT
-UI_Result_Draw,무승부,Draw
-UI_ResultReason_Loss_TreeDestroyed,나무를 베었습니다.,You felled the tree.
-UI_ResultReason_Loss_VillageDestroyed,마을이 무너졌습니다.,Your village collapsed.
-UI_ResultReason_Win_PlayerLeft,상대방이 게임을 떠났습니다.,The opponent has left the game.
-UI_ResultReason_Win_TreeDestroyed,상대방이 나무를 베었습니다.,The opponent felled the tree.
-UI_ResultReason_Win_VillageDestroyed,상대 마을이 무너졌습니다.,The opponent's village collapsed.
-UI_ResultReason_Draw,두 마을이 동시에 무너졌습니다.,Both villages collapsed.
-UI_Prepare_Weather,날씨,Weather
-UI_Prepare_Weather_Clear,맑음,Clear
-UI_Prepare_Weather_Storm,폭풍우,Storm
-UI_Prepare_Weather_Fog,짙은 안개,Heavy Fog
-UI_Prepare_Player,플레이어 상태,Player State
-UI_Prepare_Tree,나무 상태,Tree State
-UI_Prepare_Weak,약함,Weak
-UI_Prepare_Common,보통,Common
-UI_Prepare_Strong,강함,Strong
-UI_Prepare_WaitingMG,곧 턴 결정 게임이 시작됩니다!,The turn-deciding game will begin shortly!
-UI_Prepare_WaitingMainG,곧 게임이 시작됩니다!,The game will begin shortly!
-UI_Prepare_MGResult,턴 순서 결정!,Turn Order Decided!
-UI_Prepare_MGResult_Win,당신은 선공입니다.\n먼저 행동할 수 있습니다.,You go first.\nYou can take the first action.
-UI_Prepare_MGResult_Lose,당신은 후공입니다.\n상대가 먼저 행동합니다.,You go second.\nYour opponent will act first.
-UI_Log_Hit,<b><color=#FFB86C><noparse><공격></noparse></color></b> {0}이(가) 나무를 {1}의 피해로 베었습니다.,<b><color=#FFB86C><noparse><ATTACK></noparse></color></b> {0} chopped the tree for {1} damage.
-UI_Log_Hit_Barrier,<b><color=#FFB86C><noparse><공격></noparse></color></b> 피해가 {0}만큼 방어막으로 전환되었습니다.,<b><color=#FFB86C><noparse><ATTACK></noparse></color></b> Damage of {0} was converted into barrier.
-UI_Log_Item,<b><color=#8BE9FD><noparse><아이템></noparse></color></b> {0}이(가) {1}을(를) 사용했습니다.,<b><color=#8BE9FD><noparse><ITEM></noparse></color></b> {0} used {1}.
-UI_Log_Item_Energy,<b><color=#8BE9FD><noparse><아이템></noparse></color></b> 기력이 {0}만큼 감소하여 {1}만큼 남았습니다.,"<b><color=#8BE9FD><noparse><ITEM></noparse></color></b> Energy decreased by {0}, leaving {1} remaining."
-UI_Log_Day_End,<b><color=#F1FA8C><noparse><시간></noparse></color></b> 낮이 끝났습니다.,<b><color=#F1FA8C><noparse><DAY></noparse></color></b> The day has ended.
-UI_Log_Day_Start,<b><color=#F1FA8C><noparse><시간></noparse></color></b> 낮이 시작되었습니다.,<b><color=#F1FA8C><noparse><DAY></noparse></color></b> The day has begun.
-UI_Log_Village_Attack,<b><color=#50FA7B><noparse><마을></noparse></color></b> 나무가 마을을 {0}의 피해로 공격했습니다.,<b><color=#50FA7B><noparse><VILLAGE></noparse></color></b> The tree attacked the village for {0} damage.
-UI_Log_Village_Defend,<b><color=#50FA7B><noparse><마을></noparse></color></b> 방어막이 {0}의 피해를 막았습니다.,<b><color=#50FA7B><noparse><VILLAGE></noparse></color></b> The barrier blocked {0} damage.
-UI_Log_Village_LossHp,<b><color=#50FA7B><noparse><마을></noparse></color></b> 마을 체력이 {0}만큼 감소했습니다.,<b><color=#50FA7B><noparse><VILLAGE></noparse></color></b> Village HP decreased by {0}.
-UI_Log_Upgrade,<b><color=#50FA7B><noparse><마을></noparse></color></b> 마을 건물 {0}이(가) {1} 단계로 업그레이드되었습니다.,<b><color=#50FA7B><noparse><VILLAGE></noparse></color></b> Village building {0} has been upgraded to level {1}.
-UI_Log_Shop_Purchase,<b><color=#50FA7B><noparse><마을></noparse></color></b> 상점에서 {0}을(를) 구매했습니다.,<b><color=#50FA7B><noparse><VILLAGE></noparse></color></b> Purchased {0} from the shop.
-UI_Log_Minigame_Start,<b><color=#BD93F9><noparse><미니게임></noparse></color></b> 미니게임이 시작되었습니다.,<b><color=#BD93F9><noparse><MINIGAME></noparse></color></b> The minigame has started.
-UI_Log_Minigame_Win,<b><color=#BD93F9><noparse><미니게임></noparse></color></b> 미니게임에서 승리했습니다!,<b><color=#BD93F9><noparse><MINIGAME></noparse></color></b> You won the minigame!
-UI_Log_Minigame_Lose,<b><color=#BD93F9><noparse><미니게임></noparse></color></b> 미니게임에서 패배했습니다...,<b><color=#BD93F9><noparse><MINIGAME></noparse></color></b> You lost the minigame...
-UI_BranchPickup,'F'로 줍기,'F' to pickup
-UI_BranchPickup_Result,획득한 나뭇가지 수,Earned Branches
-UI_Result_EarnedCoins,획득한 코인,Earned Coins
-UI_Result_FirstWinBonus,오늘의 첫 승 보너스 +{0} 포함,Includes First Win of the Day Bonus +{0}
-UI_ItemInteract,'F'로 사용하기,'F' to use
-UI_ResultReason_Loss_PlayerLeft,경기 중 퇴장했습니다.,You left the match.
-UI_Stat_Tab_All,전체,All
-UI_Stat_Tab_QuickMatch,온라인 대전,Matchmaking
-UI_Stat_Tab_FriendMatch,친구와 대전,Play with Friends
-UI_Stat_Tab_SoloAI,AI와 대전,Play with AI
-UI_Stat_SummaryTitle,누적 통계,Career Summary
-UI_Stat_RecentTitle,최근 경기 기록,Recent Matches
-UI_Stat_WinRate,승률,Win Rate
-UI_Stat_TotalMatches,{0}전,{0} Matches
-UI_Stat_RecordBreakdown,{0}승  {1}패  {2}무,{0}W  {1}L  {2}D
-UI_Stat_DamageDealt,총 가한 피해,Total Damage Dealt
-UI_Stat_DamageReceived,총 받은 피해,Total Damage Received
-UI_Stat_ItemsUsed,총 사용 아이템,Total Items Used
-UI_Stat_GoldSpent,총 소비 골드,Total Gold Spent
-UI_Stat_PlayTime,총 플레이 시간,Total Play Time
-UI_Stat_EmptyHistory,플레이 기록이 없습니다,No match history yet
-UI_Stat_SelectPrompt,경기를 선택해 주세요,Select a match
-UI_Stat_RoundFormat,{0}일차,Day {0}
-UI_Stat_Me,나,Me
-UI_Stat_StatHeader,항목,Stat
-UI_Stat_OpponentFallback,상대,Opponent
-UI_Stat_MatchDamageDealt,가한 피해,Damage Dealt
-UI_Stat_MatchDamageReceived,받은 피해,Damage Received
-UI_Stat_MatchItemsUsed,사용 아이템,Items Used
-UI_Stat_MatchGoldSpent,소비 골드,Gold Spent
-UI_Stat_WinShort,승리,Win
-UI_Stat_LossShort,패배,Loss
-UI_Stat_DrawShort,무승부,Draw
-UI_Reward_Pending,정산 중…,Processing…
-UI_Reward_Failed,정산 실패 · 로비에서 재시도,Reward failed · Retry in the lobby
-UI_Reward_Rejected,보상 미지급: {0},Reward not granted: {0}
-UI_Result_PlayTime,진행 시간: {0},Play Time: {0}
-UI_Result_PlayTimeUnknown,진행 시간: 알 수 없음,Play Time: Unknown
-UI_Result_Round,진행 라운드: {0}일차,Round: Day {0}
-UI_Result_DamageDealt,가한 피해: {0},Damage Dealt: {0}
-UI_Result_DamageReceived,받은 피해: {0},Damage Received: {0}
-UI_Result_ItemsUsed,사용한 아이템: {0}개,Items Used: {0}
-UI_Result_GoldSpent,사용한 골드: {0}G,Gold Spent: {0}G
+ID,KR,EN,JP
+UI_ItemTooltip_Common,Common,Common,コモン
+UI_ItemTooltip_Hero,Hero,Hero,ヒーロー
+UI_ItemTooltip_Rare,Rare,Rare,レア
+UI_ItemTooltip_Legendary,Legendary,Legendary,レジェンダリー
+UI_ItemTooltip_Energy,소모 기력  {0},Energy cost  {0},消費気力  {0}
+UI_Status_TurnEnd,효과를 받은 플레이어의 턴 종료 시 종료,Expires at the end of the affected player's turn.,効果を受けたプレイヤーのターン終了時に解除
+UI_Status_TurnEndsRemaining,효과를 받은 플레이어의 턴이 {0}번 끝나면 종료,Expires after {0} more turn endings of the affected player.,効果を受けたプレイヤーのターンがあと{0}回終わると解除
+UI_Status_VillageEnd,마을 단계 시작 시 종료,Expires when the village phase begins.,村フェーズ開始時に解除
+UI_Status_VillageConsumed,마을 단계 시작 시 발동 후 종료,Triggers and expires when the village phase begins.,村フェーズ開始時に発動し、解除
+UI_Status_AttackConsumed,다음 공격 시 발동 후 소모,Triggers and is consumed on the next attack.,次の攻撃時に発動し、消費
+UI_Status_ConversionConsumed,방어막 전환 효과 발동 시 소모,Consumed when its barrier conversion effect activates.,障壁への変換効果の発動時に消費
+UI_Status_UntilTriggered,효과가 발동할 때까지 유지,Remains until its effect activates.,効果が発動するまで持続
+UI_ItemUse_Unavailable,이 아이템은 사용할 수 없습니다.,This item is unavailable.,このアイテムは使用できません。
+UI_ItemUse_DayOnly,낮 행동 단계에서만 사용할 수 있습니다.,Available during the daytime action phase only.,昼の行動フェーズでのみ使用できます。
+UI_ItemUse_NotYourTurn,내 턴에만 사용할 수 있습니다.,Available on your turn only.,自分のターンにのみ使用できます。
+UI_ItemUse_EnergyMissing,기력 {0} 부족,Need {0} more energy.,気力が{0}足りません。
+UI_ItemUse_TurnUsed,이번 턴에 이미 사용했습니다.,Already used this turn.,このターンにすでに使用しました。
+UI_ItemUse_DayUsed,오늘 이미 사용했습니다.,Already used today.,今日はすでに使用しました。
+UI_ItemUse_GameUsed,이번 게임에서 이미 사용했습니다.,Already used this match.,この試合ですでに使用しました。
+UI_ItemUse_NoTarget,사용할 수 있는 대상이 없습니다.,No valid target is available.,使用できる対象がありません。
+UI_ItemUse_NeedSacrifice,희생할 다른 아이템이 필요합니다.,Another item is required as a sacrifice.,生贄にする別のアイテムが必要です。
+UI_ItemUse_ReinforcedLockActive,이미 강화 잠금장치가 적용되어 있습니다.,Reinforced Lock is already active.,すでに強化錠が適用されています。
+UI_PWF_CreateRoom,방 만들기,Create Room,ルーム作成
+UI_PWF_JoinRoom,참가,Join,参加
+UI_PWF_CodePlaceholder,초대코드 입력...,Enter invite code...,招待コードを入力…
+UI_PWF_RoomCode,초대코드,Invite Code,招待コード
+UI_PWF_Player,플레이어,Player,プレイヤー
+UI_PWF_PlayerName,플레이어 {0},Player {0},プレイヤー{0}
+UI_PWF_CodeCopied,초대코드가 복사되었습니다.,Invite code copied to clipboard.,招待コードをコピーしました。
+UI_PWF_ConnectionRequired,서버 연결을 확인한 뒤 다시 시도해 주세요.,Check your server connection and try again.,サーバー接続を確認してから、もう一度お試しください。
+UI_PWF_CreateRequestFailed,방 생성 요청을 보내지 못했습니다. 다시 시도해 주세요.,Could not send the room creation request. Please try again.,ルーム作成リクエストを送信できませんでした。もう一度お試しください。
+UI_PWF_NotFriendRoom,초대코드 방이 아닙니다.,This is not a friend room.,招待コードのルームではありません。
+UI_PWF_CreateFailed,방을 생성하지 못했습니다. 다시 시도해 주세요.,Could not create the room. Please try again.,ルームを作成できませんでした。もう一度お試しください。
+UI_PWF_RoomFull,이미 가득 찬 방입니다.,This room is full.,このルームは満員です。
+UI_PWF_RoomClosed,이미 시작되었거나 닫힌 방입니다.,This room has already started or is closed.,すでに開始されたか、閉じられたルームです。
+UI_PWF_JoinFailed,방에 입장하지 못했습니다. 초대코드를 확인해 주세요.,Could not join the room. Please check the invite code.,ルームに参加できませんでした。招待コードを確認してください。
+UI_PWF_Removed,방에서 퇴장되었습니다. 10초 후 다시 입장할 수 있습니다.,You have been kicked. You can rejoin after 10 seconds.,ルームから退出させられました。10秒後に再参加できます。
+UI_PWF_RejoinCooldown,강퇴 후 10초 동안은 해당 방에 다시 입장할 수 없습니다.,You cannot rejoin this room for 10 seconds after being kicked.,キックされてから10秒間は、このルームに再参加できません。
+UI_PWF_HostLeft,방장이 나가 방이 종료되었습니다.,The host left. The room has been closed.,ホストが退出したため、ルームは閉じられました。
+UI_PWF_Disconnected,서버 연결이 끊어졌습니다. 연결 후 다시 시도해 주세요.,Disconnected from the server. Please reconnect and try again.,サーバーから切断されました。再接続してからもう一度お試しください。
+UI_PWF_CodeRequired,초대코드를 입력해 주세요.,Please enter an invite code.,招待コードを入力してください。
+UI_PWF_JoinRequestFailed,입장 요청을 보내지 못했습니다. 다시 시도해 주세요.,Could not send the join request. Please try again.,参加リクエストを送信できませんでした。もう一度お試しください。
+UI_Load_Finding,상대 찾는 중,Looking for an opponent,対戦相手を検索中
+UI_Load_Waiting,상대 기다리는 중,Waiting for opponent,相手を待っています
+UI_Load_MatchSuccess,매칭 성공! 게임에 입장합니다.,Matching success! Enter the game.,マッチング成功！ゲームに入場します。
+UI_Load_Loading,로딩 중,Loading Scene,ロード中
+UI_BranchDesc_1,나뭇가지 하나를 고르세요,Pick a stick,木の枝を1本選んでください
+UI_BranchDesc_2,나뭇가지 길이에 따라 게임 진행 순서가 결정됩니다.,The player with the longest stick goes first,木の枝の長さで行動順が決まります。
+UI_PlayerHIT,'{0}'를 눌러 나무 베기,Press '{0}' to Cut Tree,「{0}」で大樹を切る
+UI_PlayerHIT2,'{0}'를 눌러 나무 베기\n다른 키를 눌러 공격 취소,Press '{0}' to Cut Tree\nPress other key to cancel attack,「{0}」で大樹を切る\n他のキーで攻撃をキャンセル
+UI_PlayerSpace,'스페이스 바'로 상호작용,'Spacebar' to interact,「スペースキー」でインタラクト
+UI_PlayerNotHIT,내 차례가 아닙니다.,Not my Turn.,自分のターンではありません。
+UI_ItemNotify_Title,아이템이 사용되었습니다!,Item has been used!,アイテムが使用されました！
+UI_ItemNotify_Stolen,{0}이(가) {1}의 아이템을 훔쳤습니다!,{0} stole {1}'s item!,{0}が{1}のアイテムを盗みました！
+UI_ItemSacrifice_Title,바칠 제물을 선택하세요.,Choose an item to sacrifice.,捧げる生贄を選んでください。
+UI_ItemSacrifice_TableDesc,공격력 감소량,Reduction amount,攻撃力の減少量
+UI_ItemBet_Req_Title,기력을 배팅하세요!,Bet your energy!,気力を賭けましょう！
+UI_ItemBet_Req_Desc1,배팅 가능한 기력,Bettable energy,賭けられる気力
+UI_ItemBet_Req_Desc2,배팅할 기력,Energy to bet,賭ける気力
+UI_ItemBet_Rec_Title,요청 수신,Request Received,勝負の申し込み
+UI_ItemBet_Rec_Desc1,배팅된 기력량,Wagered amount,賭けられた気力
+UI_ItemBet_Rec_Desc2,요청을 수락하시겠습니까?,Would you like to accept?,勝負を受けますか？
+UI_ItemBet_Rec_Desc3,거절 시 요청자가 얻는 기력,The energy the requester\ngains when refusing,断った場合に相手が得る気力
+UI_ItemBet_Rec_Desc4,패배 시 부족한 기력은 마을 체력 피해로 전환됩니다,"On defeat, missing energy damages Village HP.",敗北時、足りない気力は村のHPへのダメージになります
+UI_ItemBet_W_Title,상대방 기다리는 중...,Waiting for Player...,相手を待っています…
+UI_ItemBet_W_Desc1,상대방이 거절 시 얻는 기력,Amount of energy gained when the target refuses,相手が断った場合に得る気力
+UI_ItemBet_W_Desc2,상대방이 배팅 금액 설정 중,Opponent is setting the betting amount,相手が賭ける気力を設定中
+UI_LogWood_MyTurn,내 차례,My Turn,自分のターン
+UI_LogWood_OpTurn,상대 차례,Opponent's Turn,相手のターン
+UI_LogWood_Interact,'{0}'로 상호작용,Press '{0}' to interact,「{0}」でインタラクト
+UI_LogWood_Wait,상대 기다리는 중,Waiting for an opponent,相手を待っています
+UI_LogWood_Result_Win_Title,승리!,Win!,勝利！
+UI_LogWood_Result_Lose_Title,패배,Lose,敗北
+UI_LogWood_Result_Win_Desc,상대방이 나무 쪼개기를 실패했습니다.,Opponent failed to chop wood.,相手が薪割りに失敗しました。
+UI_LogWood_Result_Lose_Desc,나무 쪼개기를 실패했습니다...,Failed to chop wood...,薪割りに失敗しました…
+UI_Warning_Energy,기력이 부족합니다.,Not enough energy,気力が足りません。
+UI_Warning_VillageHP,마을 체력이 충분하지 않습니다.,Not enough Village health.,村のHPが足りません。
+UI_Warning_FullInv,인벤토리가 가득찼습니다.,Full Inventory,インベントリがいっぱいです。
+UI_Warning_NotEnoughItem,아이템 수가 부족합니다.,Not enough items.,アイテムの数が足りません。
+UI_Warning_UnclaimedItem,아이템을 먼저 선택해 주세요!,Please select an item first!,先にアイテムを選んでください！
+UI_Warning_NotAvaiable,더 이상 사용 불가합니다.,Item use is blocked.,これ以上使用できません。
+UI_Item_LockPick_Warning,락픽이 없습니다.,There are no lockpicks.,ロックピックがありません。
+UI_Item_LockPick_Has,락픽 갯수,Number of lock picks,ロックピックの数
+UI_Exit_Resume,계속하기,Resume,続ける
+UI_Exit_Option,옵션,Options,オプション
+UI_Exit_Lobby,로비로 나가기,Back To Lobby,ロビーに戻る
+UI_Exit_Game,게임 나가기,Quit Game,ゲーム終了
+UI_Exit_Warning,진행 중인 게임을 포기하고 항복하시겠습니까?,Surrender and forfeit the match?,進行中の試合を放棄して降参しますか？
+UI_Exit_Warning_Exit,항복하고 나가기,Surrender & Leave,降参して退出
+UI_Exit_Warning_Cancel,계속하기,Resume Match,続ける
+UI_Exit_Guide,게임 가이드,Game Guide,ゲームガイド
+UI_Load_ReturningToLobby,로비로 복귀중,Returning to Lobby,ロビーに戻っています
+UI_Result_Win,승리,VICTORY,勝利
+UI_Result_Loss,패배,DEFEAT,敗北
+UI_Result_Draw,무승부,Draw,引き分け
+UI_ResultReason_Loss_TreeDestroyed,나무를 베었습니다.,You felled the tree.,大樹を切り倒しました。
+UI_ResultReason_Loss_VillageDestroyed,마을이 무너졌습니다.,Your village collapsed.,村が滅びました。
+UI_ResultReason_Win_PlayerLeft,상대방이 게임을 떠났습니다.,The opponent has left the game.,相手がゲームから退出しました。
+UI_ResultReason_Win_TreeDestroyed,상대방이 나무를 베었습니다.,The opponent felled the tree.,相手が大樹を切り倒しました。
+UI_ResultReason_Win_VillageDestroyed,상대 마을이 무너졌습니다.,The opponent's village collapsed.,相手の村が滅びました。
+UI_ResultReason_Draw,두 마을이 동시에 무너졌습니다.,Both villages collapsed.,両方の村が同時に滅びました。
+UI_Prepare_Weather,날씨,Weather,天気
+UI_Prepare_Weather_Clear,맑음,Clear,晴れ
+UI_Prepare_Weather_Storm,폭풍우,Storm,嵐
+UI_Prepare_Weather_Fog,짙은 안개,Heavy Fog,濃霧
+UI_Prepare_Player,플레이어 상태,Player State,プレイヤーの状態
+UI_Prepare_Tree,나무 상태,Tree State,大樹の状態
+UI_Prepare_Weak,약함,Weak,弱い
+UI_Prepare_Common,보통,Common,普通
+UI_Prepare_Strong,강함,Strong,強い
+UI_Prepare_WaitingMG,곧 턴 결정 게임이 시작됩니다!,The turn-deciding game will begin shortly!,まもなく順番決めのゲームが始まります！
+UI_Prepare_WaitingMainG,곧 게임이 시작됩니다!,The game will begin shortly!,まもなくゲームが始まります！
+UI_Prepare_MGResult,턴 순서 결정!,Turn Order Decided!,行動順が決定！
+UI_Prepare_MGResult_Win,당신은 선공입니다.\n먼저 행동할 수 있습니다.,You go first.\nYou can take the first action.,先攻です。\n先に行動できます。
+UI_Prepare_MGResult_Lose,당신은 후공입니다.\n상대가 먼저 행동합니다.,You go second.\nYour opponent will act first.,後攻です。\n相手が先に行動します。
+UI_Log_Hit,<b><color=#FFB86C><noparse><공격></noparse></color></b> {0}이(가) 나무를 {1}의 피해로 베었습니다.,<b><color=#FFB86C><noparse><ATTACK></noparse></color></b> {0} chopped the tree for {1} damage.,<b><color=#FFB86C><noparse><攻撃></noparse></color></b> {0}が大樹に{1}のダメージを与えました。
+UI_Log_Hit_Barrier,<b><color=#FFB86C><noparse><공격></noparse></color></b> 피해가 {0}만큼 방어막으로 전환되었습니다.,<b><color=#FFB86C><noparse><ATTACK></noparse></color></b> Damage of {0} was converted into barrier.,<b><color=#FFB86C><noparse><攻撃></noparse></color></b> ダメージのうち{0}が障壁に変換されました。
+UI_Log_Item,<b><color=#8BE9FD><noparse><아이템></noparse></color></b> {0}이(가) {1}을(를) 사용했습니다.,<b><color=#8BE9FD><noparse><ITEM></noparse></color></b> {0} used {1}.,<b><color=#8BE9FD><noparse><アイテム></noparse></color></b> {0}が{1}を使用しました。
+UI_Log_Item_Energy,<b><color=#8BE9FD><noparse><아이템></noparse></color></b> 기력이 {0}만큼 감소하여 {1}만큼 남았습니다.,"<b><color=#8BE9FD><noparse><ITEM></noparse></color></b> Energy decreased by {0}, leaving {1} remaining.",<b><color=#8BE9FD><noparse><アイテム></noparse></color></b> 気力が{0}減少し、残り{1}になりました。
+UI_Log_Day_End,<b><color=#F1FA8C><noparse><시간></noparse></color></b> 낮이 끝났습니다.,<b><color=#F1FA8C><noparse><DAY></noparse></color></b> The day has ended.,<b><color=#F1FA8C><noparse><時間></noparse></color></b> 昼が終わりました。
+UI_Log_Day_Start,<b><color=#F1FA8C><noparse><시간></noparse></color></b> 낮이 시작되었습니다.,<b><color=#F1FA8C><noparse><DAY></noparse></color></b> The day has begun.,<b><color=#F1FA8C><noparse><時間></noparse></color></b> 昼が始まりました。
+UI_Log_Village_Attack,<b><color=#50FA7B><noparse><마을></noparse></color></b> 나무가 마을을 {0}의 피해로 공격했습니다.,<b><color=#50FA7B><noparse><VILLAGE></noparse></color></b> The tree attacked the village for {0} damage.,<b><color=#50FA7B><noparse><村></noparse></color></b> 大樹が村を攻撃し、{0}のダメージを与えました。
+UI_Log_Village_Defend,<b><color=#50FA7B><noparse><마을></noparse></color></b> 방어막이 {0}의 피해를 막았습니다.,<b><color=#50FA7B><noparse><VILLAGE></noparse></color></b> The barrier blocked {0} damage.,<b><color=#50FA7B><noparse><村></noparse></color></b> 障壁が{0}のダメージを防ぎました。
+UI_Log_Village_LossHp,<b><color=#50FA7B><noparse><마을></noparse></color></b> 마을 체력이 {0}만큼 감소했습니다.,<b><color=#50FA7B><noparse><VILLAGE></noparse></color></b> Village HP decreased by {0}.,<b><color=#50FA7B><noparse><村></noparse></color></b> 村のHPが{0}減少しました。
+UI_Log_Upgrade,<b><color=#50FA7B><noparse><마을></noparse></color></b> 마을 건물 {0}이(가) {1} 단계로 업그레이드되었습니다.,<b><color=#50FA7B><noparse><VILLAGE></noparse></color></b> Village building {0} has been upgraded to level {1}.,<b><color=#50FA7B><noparse><村></noparse></color></b> 村の施設「{0}」がレベル{1}に強化されました。
+UI_Log_Shop_Purchase,<b><color=#50FA7B><noparse><마을></noparse></color></b> 상점에서 {0}을(를) 구매했습니다.,<b><color=#50FA7B><noparse><VILLAGE></noparse></color></b> Purchased {0} from the shop.,<b><color=#50FA7B><noparse><村></noparse></color></b> 商店で{0}を購入しました。
+UI_Log_Minigame_Start,<b><color=#BD93F9><noparse><미니게임></noparse></color></b> 미니게임이 시작되었습니다.,<b><color=#BD93F9><noparse><MINIGAME></noparse></color></b> The minigame has started.,<b><color=#BD93F9><noparse><ミニゲーム></noparse></color></b> ミニゲームが始まりました。
+UI_Log_Minigame_Win,<b><color=#BD93F9><noparse><미니게임></noparse></color></b> 미니게임에서 승리했습니다!,<b><color=#BD93F9><noparse><MINIGAME></noparse></color></b> You won the minigame!,<b><color=#BD93F9><noparse><ミニゲーム></noparse></color></b> ミニゲームに勝利しました！
+UI_Log_Minigame_Lose,<b><color=#BD93F9><noparse><미니게임></noparse></color></b> 미니게임에서 패배했습니다...,<b><color=#BD93F9><noparse><MINIGAME></noparse></color></b> You lost the minigame...,<b><color=#BD93F9><noparse><ミニゲーム></noparse></color></b> ミニゲームに敗北しました…
+UI_BranchPickup,'F'로 줍기,'F' to pickup,「F」で拾う
+UI_BranchPickup_Result,획득한 나뭇가지 수,Earned Branches,獲得した木の枝の数
+UI_Result_EarnedCoins,획득한 코인,Earned Coins,獲得コイン
+UI_Result_FirstWinBonus,오늘의 첫 승 보너스 +{0} 포함,Includes First Win of the Day Bonus +{0},本日の初勝利ボーナス +{0} を含む
+UI_ItemInteract,'F'로 사용하기,'F' to use,「F」で使用
+UI_ResultReason_Loss_PlayerLeft,경기 중 퇴장했습니다.,You left the match.,試合中に退出しました。
+UI_Stat_Tab_All,전체,All,すべて
+UI_Stat_Tab_QuickMatch,온라인 대전,Matchmaking,オンライン対戦
+UI_Stat_Tab_FriendMatch,친구와 대전,Play with Friends,フレンド対戦
+UI_Stat_Tab_SoloAI,AI와 대전,Play with AI,AI対戦
+UI_Stat_SummaryTitle,누적 통계,Career Summary,累計データ
+UI_Stat_RecentTitle,최근 경기 기록,Recent Matches,最近の試合
+UI_Stat_WinRate,승률,Win Rate,勝率
+UI_Stat_TotalMatches,{0}전,{0} Matches,{0}戦
+UI_Stat_RecordBreakdown,{0}승  {1}패  {2}무,{0}W  {1}L  {2}D,{0}勝  {1}敗  {2}分
+UI_Stat_DamageDealt,총 가한 피해,Total Damage Dealt,総与ダメージ
+UI_Stat_DamageReceived,총 받은 피해,Total Damage Received,総被ダメージ
+UI_Stat_ItemsUsed,총 사용 아이템,Total Items Used,アイテム総使用数
+UI_Stat_GoldSpent,총 소비 골드,Total Gold Spent,ゴールド総消費量
+UI_Stat_PlayTime,총 플레이 시간,Total Play Time,総プレイ時間
+UI_Stat_EmptyHistory,플레이 기록이 없습니다,No match history yet,プレイ記録がありません
+UI_Stat_SelectPrompt,경기를 선택해 주세요,Select a match,試合を選択してください
+UI_Stat_RoundFormat,{0}일차,Day {0},{0}日目
+UI_Stat_Me,나,Me,自分
+UI_Stat_StatHeader,항목,Stat,項目
+UI_Stat_OpponentFallback,상대,Opponent,相手
+UI_Stat_MatchDamageDealt,가한 피해,Damage Dealt,与ダメージ
+UI_Stat_MatchDamageReceived,받은 피해,Damage Received,被ダメージ
+UI_Stat_MatchItemsUsed,사용 아이템,Items Used,使用アイテム
+UI_Stat_MatchGoldSpent,소비 골드,Gold Spent,消費ゴールド
+UI_Stat_WinShort,승리,Win,勝利
+UI_Stat_LossShort,패배,Loss,敗北
+UI_Stat_DrawShort,무승부,Draw,引き分け
+UI_Reward_Pending,정산 중…,Processing…,精算中…
+UI_Reward_Failed,정산 실패 · 로비에서 재시도,Reward failed · Retry in the lobby,精算失敗・ロビーで再試行
+UI_Reward_Rejected,보상 미지급: {0},Reward not granted: {0},報酬なし: {0}
+UI_Result_PlayTime,진행 시간: {0},Play Time: {0},プレイ時間: {0}
+UI_Result_PlayTimeUnknown,진행 시간: 알 수 없음,Play Time: Unknown,プレイ時間: 不明
+UI_Result_Round,진행 라운드: {0}일차,Round: Day {0},進行ラウンド: {0}日目
+UI_Result_DamageDealt,가한 피해: {0},Damage Dealt: {0},与ダメージ: {0}
+UI_Result_DamageReceived,받은 피해: {0},Damage Received: {0},被ダメージ: {0}
+UI_Result_ItemsUsed,사용한 아이템: {0}개,Items Used: {0},使用アイテム: {0}個
+UI_Result_GoldSpent,사용한 골드: {0}G,Gold Spent: {0}G,消費ゴールド: {0}G

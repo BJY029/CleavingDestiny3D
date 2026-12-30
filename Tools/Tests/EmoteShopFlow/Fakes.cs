@@ -13,11 +13,11 @@ public sealed class LocalizationManager
         using var parser = new TextFieldParser(Path.Combine(AppContext.BaseDirectory, "Shop_CSV.csv"));
         parser.SetDelimiters(",");
         parser.HasFieldsEnclosedInQuotes = true;
-        parser.ReadFields();
+        int columns = parser.ReadFields().Length;
         while (!parser.EndOfData)
         {
             var row = parser.ReadFields();
-            if (row.Length != 3) throw new InvalidOperationException("Malformed Shop CSV row: " + row[0]);
+            if (row.Length != columns) throw new InvalidOperationException("Malformed Shop CSV row: " + row[0]);
             texts[row[0]] = row[1];
         }
     }
