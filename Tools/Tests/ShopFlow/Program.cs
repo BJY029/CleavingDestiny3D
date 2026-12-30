@@ -87,6 +87,9 @@ public static class ShopFlow
         Check(Get<TextMeshProUGUI>(f.IronItem, "priceText").text == "500 Coin", "uses server currency instead of forcing sticks");
         f.Server.Prices.Remove("axe_iron"); f.Shop.RetryLoad();
         Check(!f.Shop.CanPurchase(f.Iron) && Get<TextMeshProUGUI>(f.IronItem, "priceText").text == "판매 정보 없음", "missing price disables sale");
+        Get<TextMeshProUGUI>(f.IronItem, "priceText").text = "stale";
+        LocalizationManager.Instance.RaiseLanguageChanged();
+        Check(Get<TextMeshProUGUI>(f.IronItem, "priceText").text == "판매 정보 없음", "language change refreshes price text");
         Check(!f.Shop.CanPurchase(Skin("unknown")), "rejects items outside local catalog");
         f.Close();
 

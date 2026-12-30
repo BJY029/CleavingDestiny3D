@@ -39,6 +39,9 @@ public class LocalizationManager : MonoBehaviour
 
 	const string languageSaveKey = "Language";
 
+	// 현재 언어의 번역이 없을 때 대신 표시할 언어
+	private const Language FallbackLanguage = Language.EN;
+
 	private void Awake()
 	{
 		if (_instance != null && _instance != this)
@@ -157,6 +160,7 @@ public class LocalizationManager : MonoBehaviour
 
 	/// <summary>
 	/// CSV 텍스트를 파싱하여 키/값 딕셔너리로 반환합니다.
+	/// 현재 언어의 열이 없거나 칸이 비어 있으면 FallbackLanguage의 텍스트를 사용합니다.
 	/// </summary>
 	/// <param name="csvText">파싱할 CSV 원본 텍스트</param>
 	/// <returns>ID를 Key로, 현재 언어의 텍스트를 Value로 가지는 Dictionary</returns>
@@ -177,16 +181,19 @@ public class LocalizationManager : MonoBehaviour
 
 		int idIndex = -1;
 		int langIndex = -1;
+		int fallbackIndex = -1;
 		string langKey = currentLanguage.ToString();
+		string fallbackKey = FallbackLanguage.ToString();
 
 		for (int i = 0; i < headers.Count; i++)
 		{
 			string h = headers[i];
 			if (string.Equals(h, "ID", StringComparison.OrdinalIgnoreCase)) idIndex = i;
-			else if (string.Equals(h, langKey, StringComparison.OrdinalIgnoreCase)) langIndex = i;
+			if (string.Equals(h, langKey, StringComparison.OrdinalIgnoreCase)) langIndex = i;
+			if (string.Equals(h, fallbackKey, StringComparison.OrdinalIgnoreCase)) fallbackIndex = i;
 		}
 
-		if (idIndex == -1 || langIndex == -1) return dic;
+		if (idIndex == -1 || (langIndex == -1 && fallbackIndex == -1)) return dic;
 
 		// 2. 데이터 행 처리
 		// 각 행의 컬럼 위치(Range)를 담아둘 리스트
@@ -202,16 +209,20 @@ public class LocalizationManager : MonoBehaviour
 			SplitCsvLineToRanges(line, columnRanges);
 
 			// 필요한 컬럼이 존재하지 않으면 패스
-			if (columnRanges.Count <= Math.Max(idIndex, langIndex)) continue;
+			bool hasLang = langIndex != -1 && langIndex < columnRanges.Count;
+			bool hasFallback = fallbackIndex != -1 && fallbackIndex < columnRanges.Count;
+			if (idIndex >= columnRanges.Count || (!hasLang && !hasFallback)) continue;
 
 			// Range 정보를 이용해 원본 Span에서 해당 컬럼 부분만 Slice
 			ReadOnlySpan<char> idSpan = line[columnRanges[idIndex]];
-			ReadOnlySpan<char> textSpan = line[columnRanges[langIndex]];
 
 			// 이제 string으로 변환하면서 따옴표 처리 및 줄바꿈 문자 교체를 수행
 			string id = UnquoteSpan(idSpan);
 			// 줄바꿈 문자(\n)를 실제 개행으로 교체
-			string text = UnquoteSpan(textSpan).Replace("\\n", "\n");
+			string text = hasLang ? UnquoteSpan(line[columnRanges[langIndex]]) : string.Empty;
+			if (string.IsNullOrWhiteSpace(text) && hasFallback)
+				text = UnquoteSpan(line[columnRanges[fallbackIndex]]);
+			text = text.Replace("\\n", "\n");
 
 			if (!string.IsNullOrEmpty(id) && !dic.ContainsKey(id))
 			{

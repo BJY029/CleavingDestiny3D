@@ -27,7 +27,7 @@ public class AxeShopItemUI : MonoBehaviour
 
         iconImage.sprite = skin.Icon;
         nameText.text = skin.DisplayName;
-        priceText.text = "불러오는 중…";
+        priceText.text = LocalizationManager.Instance.GetText(CSV_Type.Shop, "Shop_PriceLoading");
 
         buyButton.onClick.AddListener(HandleBuyClicked);
         equipButton.onClick.AddListener(HandleEquipClicked);
@@ -39,7 +39,8 @@ public class AxeShopItemUI : MonoBehaviour
         if (shopController.TryGetPrice(skin, out var price))
             priceText.text = $"{price.Price:N0} {(price.Currency == "coins" ? "Coin" : "Sticks")}";
         // Prices and purchase availability both come from the server catalog.
-        else priceText.text = shopController.IsShopReady ? "판매 정보 없음" : "불러오는 중…";
+        else priceText.text = LocalizationManager.Instance.GetText(CSV_Type.Shop,
+            shopController.IsShopReady ? "Shop_PriceUnavailable" : "Shop_PriceLoading");
 
         AxeSkinState state = shopController.GetSkinState(skin);
 

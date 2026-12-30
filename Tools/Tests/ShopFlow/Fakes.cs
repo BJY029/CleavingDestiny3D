@@ -7,6 +7,8 @@ public enum CSV_Type { Shop }
 public sealed class LocalizationManager
 {
     public static LocalizationManager Instance { get; set; } = new();
+    public event Action OnLanguageChanged;
+    public void RaiseLanguageChanged() => OnLanguageChanged?.Invoke();
     private readonly Dictionary<string, string> texts = new();
     public LocalizationManager()
     {

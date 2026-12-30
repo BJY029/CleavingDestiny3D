@@ -6,7 +6,9 @@ public static class GameSessionRewardManager
 {
     public static bool IsRewardConfirmed { get; private set; }
     public static bool IsRewardPending { get; private set; }
-    public static string RewardError { get; private set; }
+    // 표시 시점의 언어로 번역되도록 문구 대신 ID와 인자를 보관합니다.
+    public static string RewardError => rewardErrorId == null ? null :
+        LocalizationManager.Instance.GetFormatText(CSV_Type.UI, rewardErrorId, rewardErrorReason);
     public static int LastEarnedBranchCount { get; private set; }
     public static int LastTotalBranchCount { get; private set; }
     public static int LastEarnedCoins { get; private set; }
@@ -14,6 +16,8 @@ public static class GameSessionRewardManager
     public static int LastFirstWinBonusCoins { get; private set; }
     public static event Action RewardStateChanged;
 
+    private static string rewardErrorId;
+    private static string rewardErrorReason;
     private static string settlementId;
     private static UGSManager.RewardRequest request;
     private static bool isSubmitting;
@@ -26,7 +30,7 @@ public static class GameSessionRewardManager
         isSubmitting = false;
         IsRewardConfirmed = false;
         IsRewardPending = false;
-        RewardError = null;
+        rewardErrorId = null;
         LastEarnedBranchCount = 0;
         LastEarnedCoins = 0;
         LastFirstWinBonusCoins = 0;
@@ -51,7 +55,7 @@ public static class GameSessionRewardManager
         string submittingId = request.settlementId;
         isSubmitting = true;
         IsRewardPending = true;
-        RewardError = null;
+        rewardErrorId = null;
         RewardStateChanged?.Invoke();
         try
         {
@@ -62,7 +66,7 @@ public static class GameSessionRewardManager
         {
             if (settlementId == submittingId)
             {
-                RewardError = "정산 실패 · 로비에서 재시도";
+                rewardErrorId = "UI_Reward_Failed";
                 Debug.LogException(e);
             }
         }
@@ -85,7 +89,8 @@ public static class GameSessionRewardManager
         LastEarnedCoins = response.awardedCoins;
         LastFirstWinBonusCoins = response.firstWinBonusCoins;
         LastTotalBranchCount = response.sticks;
-        RewardError = response.accepted ? null : "보상 미지급: " + response.rejectionReason;
+        rewardErrorId = response.accepted ? null : "UI_Reward_Rejected";
+        rewardErrorReason = response.rejectionReason;
         GameSessionData.Clear();
         RewardStateChanged?.Invoke();
     }

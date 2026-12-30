@@ -27,7 +27,7 @@ public class CharacterShopItemUI : MonoBehaviour
 
         iconImage.sprite = skin.Icon;
         nameText.text = skin.DisplayName;
-        priceText.text = "불러오는 중…";
+        priceText.text = LocalizationManager.Instance.GetText(CSV_Type.Shop, "Shop_PriceLoading");
 
         buyButton.onClick.AddListener(HandleBuyClicked);
         equipButton.onClick.AddListener(HandleEquipClicked);
@@ -39,7 +39,8 @@ public class CharacterShopItemUI : MonoBehaviour
         if (shopController.TryGetPrice(skin, out var price))
             priceText.text = $"{price.Price:N0} Coin";
         // 가격과 구매 가능 여부는 서버 카탈로그만 사용합니다.
-        else priceText.text = shopController.IsShopReady ? "판매 정보 없음" : "불러오는 중…";
+        else priceText.text = LocalizationManager.Instance.GetText(CSV_Type.Shop,
+            shopController.IsShopReady ? "Shop_PriceUnavailable" : "Shop_PriceLoading");
 
         CharacterSkinState state = shopController.GetSkinState(skin);
 

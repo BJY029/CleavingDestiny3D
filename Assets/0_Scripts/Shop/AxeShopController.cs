@@ -33,6 +33,8 @@ public class AxeShopController : MonoBehaviour
         ugs = UGSManager.Instance;
         ugs.WalletChanged += HandleWalletChanged;
         PlayerProfile.OnAxeSkinChanged += RefreshAll;
+        if (LocalizationManager.Instance != null)
+            LocalizationManager.Instance.OnLanguageChanged += RefreshAll;
 
         if (retryButton != null)
             retryButton.onClick.AddListener(RetryLoad);
@@ -54,6 +56,8 @@ public class AxeShopController : MonoBehaviour
             ugs.WalletChanged -= HandleWalletChanged;
 
         PlayerProfile.OnAxeSkinChanged -= RefreshAll;
+        if (LocalizationManager.Instance != null)
+            LocalizationManager.Instance.OnLanguageChanged -= RefreshAll;
 
         if (retryButton != null)
             retryButton.onClick.RemoveListener(RetryLoad);

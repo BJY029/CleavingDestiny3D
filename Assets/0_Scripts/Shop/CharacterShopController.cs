@@ -35,6 +35,8 @@ public class CharacterShopController : MonoBehaviour
         ugs = UGSManager.Instance;
         ugs.WalletChanged += HandleWalletChanged;
         PlayerProfile.OnCharacterSkinChanged += RefreshAll;
+        if (LocalizationManager.Instance != null)
+            LocalizationManager.Instance.OnLanguageChanged += RefreshAll;
 
         if (retryButton != null)
             retryButton.onClick.AddListener(RetryLoad);
@@ -51,6 +53,8 @@ public class CharacterShopController : MonoBehaviour
             ugs.WalletChanged -= HandleWalletChanged;
 
         PlayerProfile.OnCharacterSkinChanged -= RefreshAll;
+        if (LocalizationManager.Instance != null)
+            LocalizationManager.Instance.OnLanguageChanged -= RefreshAll;
 
         if (retryButton != null)
             retryButton.onClick.RemoveListener(RetryLoad);

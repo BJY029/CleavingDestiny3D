@@ -13,7 +13,7 @@ public class GameEndedCanvasController : MonoBehaviour
         RefreshCoinReward();
         if (EarnedBranchCountText == null) return;
         EarnedBranchCountText.text = GameSessionRewardManager.RewardError ??
-            (GameSessionRewardManager.IsRewardPending ? "정산 중…" :
+            (GameSessionRewardManager.IsRewardPending ? LocalizationManager.Instance.GetText(CSV_Type.UI, "UI_Reward_Pending") :
                 GameSessionRewardManager.LastEarnedBranchCount.ToString());
     }
 
@@ -122,16 +122,16 @@ public class GameEndedCanvasController : MonoBehaviour
             double elapsed = PhotonNetwork.Time - startTime;
             int minutes = (int)(elapsed / 60);
             int seconds = (int)(elapsed % 60);
-            sb.Append($"진행 시간: {minutes:00}:{seconds:00}");
+            sb.Append(LocalizationManager.Instance.GetFormatText(CSV_Type.UI, "UI_Result_PlayTime", $"{minutes:00}:{seconds:00}"));
         }
         else
         {
-            sb.Append("진행 시간: 알 수 없음");
+            sb.Append(LocalizationManager.Instance.GetText(CSV_Type.UI, "UI_Result_PlayTimeUnknown"));
         }
 
         // 2. 경과 라운드 (일차)
         int currentDay = PhotonPropertyHelper.GetRoomProp<int>(RoomPropKeys.CurrentDay, 1);
-        sb.Append($"  |  진행 라운드: {currentDay}일차");
+        sb.Append("  |  ").Append(LocalizationManager.Instance.GetFormatText(CSV_Type.UI, "UI_Result_Round", currentDay));
 
         return sb.ToString();
     }
@@ -147,7 +147,7 @@ public class GameEndedCanvasController : MonoBehaviour
         }
         else if (actorNum == PhotonNetwork.LocalPlayer.ActorNumber)
         {
-            displayName += " (나)";
+            displayName += $" ({LocalizationManager.Instance.GetText(CSV_Type.UI, "UI_Stat_Me")})";
         }
 
         int dmgDealt = PhotonPropertyHelper.GetPlayerProp<int>(actorNum, PlayerPropKeys.CumulativeDamage, 0);
@@ -156,13 +156,16 @@ public class GameEndedCanvasController : MonoBehaviour
         int goldSpent = PhotonPropertyHelper.GetPlayerProp<int>(actorNum, PlayerPropKeys.CumulativeGoldSpent, 0);
 
         sb.AppendLine($"<b>{displayName}</b>");
-        sb.AppendLine($"  • 가한 피해: {dmgDealt:N0}");
-        sb.AppendLine($"  • 받은 피해: {dmgReceived:F0}");
-        sb.AppendLine($"  • 사용한 아이템: {itemsUsed}개");
-        sb.AppendLine($"  • 사용한 골드: {goldSpent:N0}G");
+        AppendStat(sb, "UI_Result_DamageDealt", dmgDealt.ToString("N0"));
+        AppendStat(sb, "UI_Result_DamageReceived", dmgReceived.ToString("F0"));
+        AppendStat(sb, "UI_Result_ItemsUsed", itemsUsed);
+        AppendStat(sb, "UI_Result_GoldSpent", goldSpent.ToString("N0"));
 
         return sb.ToString();
     }
+
+    private static void AppendStat(System.Text.StringBuilder sb, string id, object value) =>
+        sb.Append("  • ").AppendLine(LocalizationManager.Instance.GetFormatText(CSV_Type.UI, id, value));
 
     //나가기 버튼 클릭 시 호출될 함수
     public void OnClickExitButton()
