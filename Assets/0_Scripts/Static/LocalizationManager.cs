@@ -8,7 +8,7 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 using Cysharp.Threading.Tasks;
 using Unity.InferenceEngine.Tokenization.PostProcessors.Templating;
 
-public enum Language { KR, EN, JP }
+public enum Language { KR, EN, JP, CN }
 public enum CSV_Type { UI, Item, Preload, Village, Option, Mission, GuideBook, Shop, Story, Tutorial, Play, MatchmakingTips, Emote }
 
 public class LocalizationManager : MonoBehaviour
@@ -31,6 +31,9 @@ public class LocalizationManager : MonoBehaviour
 
 	private const string PreloadCSVPath = "Preload_CSV";
 	private const string LanguageLabel = "Localization";
+	private const string FontSettingsPath = "LanguageFontSettings";
+
+	private LanguageFontSettings _fontSettings;
 
 	private Dictionary<CSV_Type, Dictionary<string, string>> _tables = new Dictionary<CSV_Type, Dictionary<string, string>>();
 
@@ -74,6 +77,9 @@ public class LocalizationManager : MonoBehaviour
 		foreach (CSV_Type type in Enum.GetValues(typeof(CSV_Type)))
 			_tables[type] = new Dictionary<string, string>();
 
+		// 텍스트가 갱신되기 전에 현재 언어의 한자 글꼴을 우선하도록 설정
+		ApplyLanguageFonts(currentLanguage);
+
 		// Preload_CSV 바로 로드
 		LoadPreloadData();
 
@@ -83,6 +89,25 @@ public class LocalizationManager : MonoBehaviour
 		IsLoaded = true;
 		OnLanguageChanged?.Invoke();
 	}
+
+	private void ApplyLanguageFonts(Language lang)
+	{
+		if (_fontSettings == null)
+			_fontSettings = Resources.Load<LanguageFontSettings>(FontSettingsPath);
+
+		if (_fontSettings != null)
+			_fontSettings.Apply(lang);
+		else
+			Debug.LogWarning($"[Localization] Resources/{FontSettingsPath} not found. Font order is unchanged.");
+	}
+
+#if UNITY_EDITOR
+	private void OnApplicationQuit()
+	{
+		// 플레이 중 바꾼 글꼴 순서가 에디터의 글꼴 에셋에 남지 않도록 되돌림
+		if (_fontSettings != null) _fontSettings.Apply(Language.KR);
+	}
+#endif
 
 	private void LoadPreloadData()
 	{
@@ -476,6 +501,7 @@ public class LocalizationManager : MonoBehaviour
 			Language.KR => "한국어",
 			Language.EN => "English",
 			Language.JP => "日本語",
+			Language.CN => "简体中文",
 			_ => lang.ToString(),
 		};
 	}
